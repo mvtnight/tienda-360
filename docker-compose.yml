@@ -1,0 +1,123 @@
+name: pedidos360
+
+services:
+  rabbitmq-node1:
+    image: rabbitmq:3.13-management
+    hostname: rabbitmq-node1
+    environment:
+      RABBITMQ_DEFAULT_USER: admin
+      RABBITMQ_DEFAULT_PASS: admin
+      RABBITMQ_ERLANG_COOKIE: rabbitmq-erlang-cookie-pedidos360
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    volumes:
+      - rmq1-data:/var/lib/rabbitmq
+    networks:
+      - pedidos360-net
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+    restart: unless-stopped
+
+  rabbitmq-node2:
+    image: rabbitmq:3.13-management
+    hostname: rabbitmq-node2
+    environment:
+      RABBITMQ_DEFAULT_USER: admin
+      RABBITMQ_DEFAULT_PASS: admin
+      RABBITMQ_ERLANG_COOKIE: rabbitmq-erlang-cookie-pedidos360
+    ports:
+      - "5673:5672"
+      - "15673:15672"
+    volumes:
+      - rmq2-data:/var/lib/rabbitmq
+    networks:
+      - pedidos360-net
+    depends_on:
+      rabbitmq-node1:
+        condition: service_healthy
+    restart: unless-stopped
+    entrypoint: ["/bin/bash", "-c"]
+    command:
+      - |
+        rabbitmq-server &
+        SERVER_PID=$$!
+        echo "[cluster] esperando arranque local..."
+        until rabbitmqctl wait /var/lib/rabbitmq/mnesia/rabbit@rabbitmq-node2.pid --timeout 120 >/dev/null 2>&1; do sleep 2; done
+        echo "[cluster] uniendo a rabbit@rabbitmq-node1..."
+        rabbitmqctl stop_app
+        until rabbitmqctl join_cluster rabbit@rabbitmq-node1; do sleep 3; done
+        rabbitmqctl start_app
+        echo "[cluster] nodo unido. Esperando procesos en segundo plano."
+        wait $$SERVER_PID
+
+  backend:
+    build: ./pedidos360-backend
+    environment:
+      RABBITMQ_HOST: rabbitmq-node1
+      RABBITMQ_PORT: "5672"
+      RABBITMQ_USER: admin
+      RABBITMQ_PASS: admin
+      RABBITMQ_VHOST: /
+      CORS_ALLOWED_ORIGINS: http://localhost:4200
+    ports:
+      - "8090:8090"
+    networks:
+      - pedidos360-net
+    depends_on:
+      rabbitmq-node1:
+        condition: service_healthy
+    restart: unless-stopped
+
+  bff:
+    build: ./pedidos360-bff
+    environment:
+      PEDIDOS_API_URL: http://backend:8090
+      CORS_ALLOWED_ORIGINS: http://localhost:4200
+    ports:
+      - "8085:8085"
+    networks:
+      - pedidos360-net
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+  admin:
+    build: ./pedidos360-admin
+    environment:
+      RABBITMQ_HOST: rabbitmq-node1
+      RABBITMQ_PORT: "5672"
+      RABBITMQ_USER: admin
+      RABBITMQ_PASS: admin
+      RABBITMQ_VHOST: /
+      RABBITMQ_MGMT_URL: http://rabbitmq-node1:15672
+      CORS_ALLOWED_ORIGINS: http://localhost:4200
+    ports:
+      - "8091:8091"
+    networks:
+      - pedidos360-net
+    depends_on:
+      rabbitmq-node1:
+        condition: service_healthy
+    restart: unless-stopped
+
+  front:
+    build: ./pedidos360-front
+    ports:
+      - "4200:80"
+    networks:
+      - pedidos360-net
+    depends_on:
+      - bff
+    restart: unless-stopped
+
+networks:
+  pedidos360-net:
+    driver: bridge
+
+volumes:
+  rmq1-data:
+  rmq2-data:

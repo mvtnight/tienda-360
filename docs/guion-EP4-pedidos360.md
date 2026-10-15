@@ -6,12 +6,15 @@
 
 ## 0. Apertura (30 s)
 
-> "Pedidos360 es un sistema cloud native compuesto por una SPA Angular, un BFF y
-> microservicios Spring Boot desplegados en AWS. En la etapa 3 incorporamos **RabbitMQ**
-> para mensajería asíncrona desacoplada y un **microservicio administrador** de la
-> mensajería, sin afectar la lógica existente."
+> "Pedidos360 es un sistema compuesto por una SPA Angular, un BFF y microservicios
+> Spring Boot, todo orquestado con **Docker Compose** en local. En la etapa 3
+> incorporamos **RabbitMQ** para mensajería asíncrona desacoplada y un
+> **microservicio administrador** de la mensajería, sin afectar la lógica existente."
 
-Slides sugeridas: portada, integrantes, stack (Angular, Spring Boot, Azure AD, AWS, RabbitMQ).
+> La versión en AWS (API Manager, ALB+EC2, CloudFront) se demostró en EP2 y quedó
+> registrada en `docs/evidencias/`; esta presentación corre **100% en Docker local**.
+
+Slides sugeridas: portada, integrantes, stack (Angular, Spring Boot, Azure AD, Docker, RabbitMQ).
 
 ## 1. Arquitectura general (1 min)
 
@@ -32,7 +35,7 @@ Slides sugeridas: portada, integrantes, stack (Angular, Spring Boot, Azure AD, A
 
 ## 3. Login OAuth 2.0 / OpenID Connect → JWT (1 min)
 
-- `npm start` → http://localhost:4200 → botón **Login** (Authorization Code + PKCE con MSAL v5).
+- `docker compose up --build -d` (raíz del repo) → http://localhost:4200 → botón **Login** (Authorization Code + PKCE con MSAL v5).
 - Tras el login, Dashboard muestra **claims** y el botón **Copiar access_token**. `[CAPTURA]`
 - Pegar el token (o parte) y señalar `iss` (`sts.windows.net/<tenant>/`), `aud`
   (`api://6da3f8f4-…`) y `roles`.
@@ -40,47 +43,55 @@ Slides sugeridas: portada, integrantes, stack (Angular, Spring Boot, Azure AD, A
 > **Rúbrica EP4:** "el frontend utiliza OAuth 2.0/OpenID Connect para iniciar sesión y
 > obtener un JWT válido".
 
-## 4. API Manager en AWS (1 min)
+## 4. API Manager (evidencia EP2) y stack en Docker (1 min)
 
-- Consola **API Gateway** → API `pedidos360-httpapi` (HTTP API, stage `$default`). `[CAPTURA]`
-- **Authorization**: JWT authorizer con issuer `https://sts.windows.net/<tenant>/` y
-  audience `api://6da3f8f4-905c-4c76-abf0-c711d0dd3926`. `[CAPTURA]`
-- **Routes**: `/api/pedidos`, `/api/pedidos/{id}`, `/api/pedidos/{id}/estado`, `/health`
-  → integración con el ALB del backend. `[CAPTURA]`
-- **Integración**: mostrar que el frontend apunta al endpoint del API Manager
-  (`environment.prod.ts` → `https://pyb1wkfvcg.execute-api.us-east-2.amazonaws.com`).
+El API Manager es un requisito del EP4 que ya se demostró en la entrega anterior:
+su evidencia (rutas, JWT authorizer, stage `$default`, endpoint) está archivada en
+`docs/evidencias/` y `docs/api-manager-aws-consola.md`. Esos recursos de AWS fueron
+dados de baja; esta demo corre **en Docker**.
 
-> **Rúbrica EP4:** "instancia de API Manager en funcionamiento", "configuración que
-> permite llamar a los endpoints del backend", "el frontend consume los endpoints a
-> través del API Manager".
+- Mostrar el stack completo corriendo: `docker compose ps` →
+  `pedidos360-rabbitmq-node1/2`, `pedidos360-backend`, `pedidos360-bff`,
+  `pedidos360-admin`, `pedidos360-front`. `[CAPTURA]`
+- **Topología Docker** (`docker-compose.yml`): imágenes multi-stage
+  (`maven:3.9-eclipse-temurin-21` → `eclipse-temurin:21-jre`) para backend/BFF/admin
+  y `node:22-alpine` → `nginx:alpine` para la SPA (config Angular `local`).
+- En local, el BFF y el backend validan el **mismo JWT** de Azure que validaba el API
+  Manager (mismos issuer/audience), por lo que la lógica de validación es idéntica.
+
+> **Rúbrica EP4:** "instancia de API Manager en funcionamiento" (evidencia EP2),
+> "el frontend consume los endpoints del backend" (en local vía BFF),
+> "backend y frontend desplegados, activos e integrados" (Docker).
 
 ## 5. El API Manager valida el JWT (1 min)
 
-Ejecutar (PowerShell) contra el endpoint del API Manager:
+Ejecutar (PowerShell) contra el **BFF local** (`http://localhost:8085/bff/pedidos`):
 
-- Sin token → **401** (`docs`/script `evidencias-api-manager.ps1`). `[CAPTURA]`
+- Sin token → **401** (el BFF corta antes de reenviar). `[CAPTURA]`
 - Con token **válido** (ROPC de `maria`) → **200** y JSON de pedidos. `[CAPTURA]`
 - Con **token inválido/issuer falso** → **401**. `[CAPTURA]`
 
 > **Rúbrica EP4:** "el API Manager valida JWT, rechazando peticiones inválidas y
 > aceptando las correctas". Ver `docs/evidencias/resumen.json` (matriz 12/12).
 
-## 6. Backend y frontend desplegados en la nube (1 min)
+## 6. Backend, BFF, admin y SPA levantados con Docker (1 min)
 
-- **CloudFront** sirviendo la SPA: https://d2u1dalj9nm2b1.cloudfront.net (incógnito). `[CAPTURA]`
-- **EC2 + ALB**: consola EC2 → instancia del ASG `pedidos360-alb` en estado `running`;
-  target group `healthy`. `[CAPTURA]`
-- Request originado desde la SPA pública llegando al backend (Network/Consola). `[CAPTURA]`
+- **SPA (nginx)**: http://localhost:4200 (incógnito). `[CAPTURA]`
+- **Contenedores**: `docker compose ps` → los 6 servicios en `Up`. `[CAPTURA]`
+- **Health**: backend http://localhost:8090/health, admin http://localhost:8091/health,
+  BFF http://localhost:8085/bff/pedidos (401 sin token). `[CAPTURA]`
+- Request originado desde la SPA al BFF (pestaña Network del navegador). `[CAPTURA]`
 
-> **Rúbrica EP4:** "el backend y el frontend están desplegados, activos e integrados".
+> **Rúbrica EP4:** "el backend y el frontend están desplegados, activos e integrados"
+> (en Docker local).
 
-## 7. RabbitMQ en la nube: clúster, colas y exchanges (1.5 min)
+## 7. RabbitMQ en Docker: clúster, colas y exchanges (1.5 min)
 
-- **docker-compose levantando RabbitMQ**: `[CAPTURA]` de `docker compose ps` / UI mostrando
-  los contenedores `rabbitmq-node1` y `rabbitmq-node2`. Local:
-  `powershell -ExecutionPolicy Bypass -File infra\scripts\rabbitmq-cluster.ps1 status`.
-- **Dos nodos en clúster**: UI de RabbitMQ → *Nodes* → `rabbit@rabbitmq-node1` y
-  `rabbit@rabbitmq-node2` con `rabbit@rabbitmq-node1` como disc node. `[CAPTURA]`
+- **docker-compose levantando RabbitMQ** (2 nodos): `[CAPTURA]` de `docker compose ps`
+  mostrando `pedidos360-rabbitmq-node1-1` (healthy) y `pedidos360-rabbitmq-node2-1`,
+  o `docker compose exec rabbitmq-node1 rabbitmqctl cluster_status`.
+- **Dos nodos en clúster**: UI → *Nodes* → `rabbit@rabbitmq-node1` y
+  `rabbit@rabbitmq-node2` (UI: http://localhost:15672 · admin/admin). `[CAPTURA]`
 - **Tres colas + DLQ**: UI → *Queues and Streams*:
   `notificaciones.pedidos` (+`.dlq`), `documentos.pedidos` (+`.dlq`), `tickets.pedidos` (+`.dlq`). `[CAPTURA]`
 - **Exchanges direct y topic**: UI → *Exchanges*: `pedido.notificacion` (direct),
@@ -122,8 +133,8 @@ Mostrar llamadas REST (Postman/PowerShell) al admin `:8091` con token de `jose`:
 
 ## Checklist rápido antes de presentar
 
-- [ ] Clúster RabbitMQ arriba (`rabbitmq-cluster.ps1 status`).
-- [ ] Backend `:8090`, admin `:8091`, BFF `:8085`, SPA `:4200`.
+- [ ] Stack Docker arriba: `docker compose ps` → 6 contenedores `Up`.
+- [ ] Backend `:8090`, admin `:8091`, BFF `:8085`, SPA `:4200`, RabbitMQ UI `:15672`/`:15673`.
 - [ ] Token de `jose` (admin) y `maria` (vendedor) a mano.
-- [ ] CloudFront y EC2 visibles en consola.
+- [ ] Evidencia del API Manager (EP2) disponible en `docs/evidencias/`.
 - [ ] Capturas `[CAPTURA]` recopiladas en `docs/evidencias/img/`.

@@ -1,0 +1,132 @@
+{
+    "generatedAt":  "2026-10-15 20:29:59",
+    "mgmtUrl":  "http://localhost:15672",
+    "clusterName":  "rabbit@rabbitmq-node1",
+    "rabbitmqVersion":  "3.13.7",
+    "nodos":  [
+                  {
+                      "name":  "rabbit@rabbitmq-node1",
+                      "running":  true,
+                      "tipo":  "disc"
+                  },
+                  {
+                      "name":  "rabbit@rabbitmq-node2",
+                      "running":  true,
+                      "tipo":  "disc"
+                  }
+              ],
+    "colas":  [
+                  {
+                      "name":  "documentos.pedidos",
+                      "messages":  0,
+                      "ready":  0,
+                      "unacked":  0,
+                      "consumers":  1,
+                      "state":  "running",
+                      "dlq":  false
+                  },
+                  {
+                      "name":  "documentos.pedidos.dlq",
+                      "messages":  0,
+                      "ready":  0,
+                      "unacked":  0,
+                      "consumers":  0,
+                      "state":  "running",
+                      "dlq":  true
+                  },
+                  {
+                      "name":  "notificaciones.pedidos",
+                      "messages":  0,
+                      "ready":  0,
+                      "unacked":  0,
+                      "consumers":  1,
+                      "state":  "running",
+                      "dlq":  false
+                  },
+                  {
+                      "name":  "notificaciones.pedidos.dlq",
+                      "messages":  0,
+                      "ready":  0,
+                      "unacked":  0,
+                      "consumers":  0,
+                      "state":  "running",
+                      "dlq":  true
+                  },
+                  {
+                      "name":  "tickets.pedidos",
+                      "messages":  0,
+                      "ready":  0,
+                      "unacked":  0,
+                      "consumers":  1,
+                      "state":  "running",
+                      "dlq":  false
+                  },
+                  {
+                      "name":  "tickets.pedidos.dlq",
+                      "messages":  0,
+                      "ready":  0,
+                      "unacked":  0,
+                      "consumers":  0,
+                      "state":  "running",
+                      "dlq":  true
+                  }
+              ],
+    "exchanges":  [
+                      {
+                          "name":  "pedido.documento",
+                          "type":  "topic",
+                          "durable":  true
+                      },
+                      {
+                          "name":  "pedido.documento.dlx",
+                          "type":  "direct",
+                          "durable":  true
+                      },
+                      {
+                          "name":  "pedido.notificacion",
+                          "type":  "direct",
+                          "durable":  true
+                      },
+                      {
+                          "name":  "pedido.notificacion.dlx",
+                          "type":  "direct",
+                          "durable":  true
+                      },
+                      {
+                          "name":  "ticket",
+                          "type":  "topic",
+                          "durable":  true
+                      },
+                      {
+                          "name":  "ticket.dlx",
+                          "type":  "direct",
+                          "durable":  true
+                      }
+                  ],
+    "publicaciones":  [
+                          {
+                              "dominio":  "notificaciones",
+                              "exchange":  "pedido.notificacion",
+                              "routingKey":  "pedido.notificacion",
+                              "routed":  true
+                          },
+                          {
+                              "dominio":  "documentos",
+                              "exchange":  "pedido.documento",
+                              "routingKey":  "pedido.documento.generado",
+                              "routed":  true
+                          },
+                          {
+                              "dominio":  "tickets",
+                              "exchange":  "ticket",
+                              "routingKey":  "ticket.abierto",
+                              "routed":  true
+                          }
+                      ],
+    "dlq":  {
+                "cola":  "notificaciones.pedidos.dlq",
+                "antes":  0,
+                "despues":  1,
+                "ok":  true
+            }
+}

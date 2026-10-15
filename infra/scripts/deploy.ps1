@@ -11,7 +11,7 @@ param(
     [string]$SpaOrigin = "http://localhost:4200,https://d2u1dalj9nm2b1.cloudfront.net",
     [switch]$WithRabbitMq,
     [string]$RabbitMqSubnetId = "subnet-03251d8d1fa4a3af2",
-    [string]$RabbitMqInstanceType = "t3.medium",
+    [string]$RabbitMqInstanceType = "t3.small",
     [string]$RabbitMqUser = "admin",
     [string]$RabbitMqPass = "admin"
 )

@@ -329,12 +329,17 @@ TOPOLOGIA (nombres exactos):
   tickets       : exchange ticket (topic) rk ticket.*  -> cola tickets.pedidos -> DLQ tickets.pedidos.dlq
 
 COMANDOS DE DEMO:
-  # cluster local (2 nodos)
+  # levantar TODO el stack en Docker (RabbitMQ 2 nodos + backend + bff + admin + spa)
+  docker compose up --build -d      # desde la raiz del repo
+  docker compose ps                 # 6 contenedores Up
+  docker compose logs -f backend    # logs de un servicio
+  docker compose down               # apagar;  down -v borra volumenes de RabbitMQ
+  # cluster local sin Docker (alternativa)
   powershell -ExecutionPolicy Bypass -File infra\scripts\rabbitmq-cluster.ps1 up
   powershell -ExecutionPolicy Bypass -File infra\scripts\rabbitmq-cluster.ps1 status
   # evidencias de mensajeria (cluster, colas, exchanges, publicaciones, DLQ)
   powershell -ExecutionPolicy Bypass -File infra\scripts\evidencias-mensajeria.ps1
-  # levantar todo (RabbitMQ + backend + bff + admin + spa)
+  # levantar todo sin Docker
   powershell -ExecutionPolicy Bypass -File infra\scripts\restart-services.ps1 -Start
   # tests del admin (12, requiere RabbitMQ local)
   cd pedidos360-admin && ..\pedidos360-backend\mvnw.cmd -Dtest=AdminControllerIT test
@@ -342,17 +347,17 @@ COMANDOS DE DEMO:
   python infra\scripts\evidencias-pptx.py --json docs\evidencias\resumen.json
        --mq docs\evidencias\mq\resumen.json
 
-CHECKLIST EP4 (demo de presentacion, 5-10 min):
-  [ ] API Manager en la nube (rutas + JWT authorizer)
-  [ ] Frontend consume via API Manager
+CHECKLIST EP4 (demo de presentacion, 5-10 min) - AHORA SOBRE DOCKER LOCAL:
+  [ ] API Manager en la nube (evidencia EP2 archivada en docs/evidencias; recursos dados de baja)
+  [ ] Frontend consume via BFF local (mismo JWT que validaba el API Manager)
   [ ] JWT valida/rechaza (200 vs 401)
   [ ] Tenant IDaaS + usuarios (maria, jose)
   [ ] Login OAuth2/OIDC en el front -> JWT
-  [ ] Backend + frontend desplegados (EC2 + CloudFront)
+  [ ] Backend + BFF + admin + SPA desplegados y activos en Docker (docker compose ps)
   [ ] Dos nodos RabbitMQ en cluster
   [ ] Tres colas + DLQ
   [ ] Exchanges direct y topic
-  [ ] docker compose levantando RabbitMQ (rabbitmq-ec2.yaml)
+  [ ] docker compose levantando RabbitMQ (docker-compose.yml, 2 nodos)
 
 Guion completo: docs\guion-EP4-pedidos360.md
 Rubrica: docs\rubrica-ep3-ep4-dsy1107.md

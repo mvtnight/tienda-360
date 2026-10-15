@@ -16,6 +16,7 @@ param(
 # reintentos del consumidor (backend :8090 debe estar corriendo).
 #
 # USO:
+#   docker compose up -d   (desde la raiz: levanta RabbitMQ 2 nodos + backend + bff + admin + spa)
 #   powershell -ExecutionPolicy Bypass -File infra\scripts\evidencias-mensajeria.ps1
 #   ... -SkipDlqDemo      -> no fuerza el fallo (no requiere backend)
 #   ... -OutDir "docs\evidencias\mq" -> carpeta destino
@@ -58,8 +59,9 @@ Write-Host "OUT  : $OutDir`n" -ForegroundColor Gray
 try {
     $overview = Mgmt-Get "/overview"
 } catch {
-    Write-Host "[!!] No se pudo conectar a $MgmtUrl . Levanta el cluster con:" -ForegroundColor Red
-    Write-Host "     powershell -ExecutionPolicy Bypass -File infra\scripts\rabbitmq-cluster.ps1 up" -ForegroundColor Yellow
+    Write-Host "[!!] No se pudo conectar a $MgmtUrl . Levanta el stack con:" -ForegroundColor Red
+    Write-Host "     docker compose up -d   (desde la raiz del repo)" -ForegroundColor Yellow
+    Write-Host "     o: powershell -ExecutionPolicy Bypass -File infra\scripts\rabbitmq-cluster.ps1 up" -ForegroundColor Yellow
     exit 1
 }
 Write-Host ("[OK] RabbitMQ {0}  cluster={1}" -f $overview.rabbitmq_version, $overview.cluster_name) -ForegroundColor Green

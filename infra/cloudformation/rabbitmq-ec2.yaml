@@ -17,7 +17,7 @@ Parameters:
     Type: AWS::EC2::KeyPair::KeyName
   InstanceType:
     Type: String
-    Default: t3.medium
+    Default: t3.small
   AmqpCidr:
     Type: String
     Default: 0.0.0.0/0
@@ -95,6 +95,15 @@ Resources:
             dnf install -y docker
             systemctl enable --now docker
             usermod -aG docker ec2-user
+
+            # Swap (t3.small tiene 2 GiB; ayuda a sostener los 2 nodos RabbitMQ)
+            if [ ! -f /swapfile ]; then
+              dd if=/dev/zero of=/swapfile bs=1M count=2048
+              chmod 600 /swapfile
+              mkswap /swapfile
+              swapon /swapfile
+              echo '/swapfile none swap sw 0 0' >> /etc/fstab
+            fi
 
             # Plugin docker compose v2 (Amazon Linux 2023 no lo trae en repos)
             mkdir -p /usr/local/lib/docker/cli-plugins

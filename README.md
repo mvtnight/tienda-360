@@ -39,7 +39,8 @@ Sistema de pedidos construido por etapas sobre AWS + Azure AD:
 | `pedidos360-bff/` | 8085 | BFF. Valida el JWT (JWKS + iss + aud + exp/nbf) y reenvía el mismo Bearer al API Manager. |
 | `pedidos360-backend/` | 8090 | Resource server. CRUD de pedidos con RBAC (PEDIDOS_ADMIN / PEDIDOS_VENDEDOR). Productor y consumidores RabbitMQ (`@RabbitListener`, ACK manual, DLQ). `/health` público. |
 | `pedidos360-admin/` | 8091 | Microservicio administrador de RabbitMQ. REST para crear/eliminar colas, exchanges y bindings (`AmqpAdmin`) y consultar/purgar colas, ver mensajes y publicar eventos. Requiere rol `PEDIDOS_ADMIN`. |
-| `infra/` | - | CloudFormation (ALB+ASG+EC2, RabbitMQ EC2 y API Gateway HTTP API), `deploy.ps1`, `rabbitmq-cluster.ps1`, user-data. |
+| `docker-compose.yml` | - | **Stack local completo en Docker**: RabbitMQ (2 nodos) + backend + BFF + admin + SPA (nginx). Un solo `docker compose up`. |
+| `infra/` | - | CloudFormation (ALB+ASG+EC2, RabbitMQ EC2 y API Gateway HTTP API), `deploy.ps1`, `rabbitmq-cluster.ps1`, user-data. *(Nube dada de baja — ver más abajo.)* |
 | `docs/` | - | Evidencias y guías: `rubrica-ep3-ep4-dsy1107.md`, `guion-EP4-pedidos360.md`, `presentacion-EP2.md`, `api-manager-aws-consola.md`, `GUIA-DEFENSA.txt`. |
 
 ## Mensajería con RabbitMQ (Etapa 3)
@@ -68,7 +69,12 @@ Sistema de pedidos construido por etapas sobre AWS + Azure AD:
   `basicNack(requeue=false)` → DLQ (marcar `FORZAR_DLQ` en el detalle fuerza el fallo).
 - **Nombres centralizados** en `RabbitConfig` (clase de constantes única).
 
-## Despliegue en AWS (REAL y en producción)
+## Despliegue en AWS (DADO DE BAJA)
+
+> ⚠️ **Dado de baja el 2026-10-15**: se eliminaron los stacks CloudFormation
+> `pedidos360-rabbitmq`, `pedidos360-alb` y `pedidos360-httpapi`, el bucket S3
+> `pedidos360-matiaspulgar` y la distribución CloudFront. El proyecto ahora corre
+> **100 % en Docker local**. Lo siguiente es referencia histórica / para re-desplegar.
 
 - **Api Manager (endpoint)**: `https://pyb1wkfvcg.execute-api.us-east-2.amazonaws.com` (stage `$default`)
 - **Stack ALB + EC2**: `pedidos360-alb` (ALB `pedidos360-alb-dev-2080390497.us-east-2.elb.amazonaws.com`, EC2 `i-068c9d685225f19f3`)
@@ -76,7 +82,11 @@ Sistema de pedidos construido por etapas sobre AWS + Azure AD:
 - Región `us-east-2`, cuenta `637423629193`; bucket `pedidos360-matiaspulgar` (jar: `pedidos360-backend.jar`).
 - El API Manager valida JWT en **todas** las rutas (GET/POST/PATCH/DELETE `/api/pedidos…` y `/health`), con CORS para `http://localhost:4200`.
 
-## Web pública (CloudFront + S3)
+## Web pública (CloudFront + S3) — DADO DE BAJA
+
+> ⚠️ Eliminados el 2026-10-15 (distribución `E2G724OS67RE8F`, OAI `E2Z0KEJW8C69D6`
+> y bucket `pedidos360-matiaspulgar`). En su lugar se sirve la SPA con el contenedor
+> **nginx** de Docker en `http://localhost:4200`.
 
 La SPA también está publicada en internet (build `ng build` con `environment.prod.ts`):
 
@@ -113,7 +123,41 @@ powershell -ExecutionPolicy Bypass -File infra\scripts\deploy.ps1
 > Los roles vienen en el claim `roles` en minúsculas; las aplicaciones los
 > normalizan a `PEDIDOS_ADMIN`/`PEDIDOS_VENDEDOR` para el RBAC.
 
-## Puesta en marcha (local)
+## Levantar todo en Docker (local) — recomendado
+
+Un solo comando deja el stack completo corriendo: **RabbitMQ (2 nodos) + backend + BFF + admin + SPA**.
+
+```powershell
+# desde la raíz del repo
+docker compose up --build -d     # build + arranque en segundo plano
+docker compose ps                # estado de los contenedores
+docker compose logs -f backend   # logs de un servicio
+docker compose down              # apagar (los datos de RabbitMQ persisten en volúmenes)
+docker compose down -v           # apagar y borrar volúmenes (reinicia RabbitMQ)
+```
+
+| Servicio | URL local (host) |
+|---|---|
+| SPA (Angular) | http://localhost:4200 |
+| BFF | http://localhost:8085 |
+| Backend | http://localhost:8090/health |
+| Admin | http://localhost:8091/health |
+| RabbitMQ UI (node1) | http://localhost:15672 (admin/admin) |
+| RabbitMQ UI (node2) | http://localhost:15673 (admin/admin) |
+
+- **Imágenes Java**: `pedidos360-backend/Dockerfile`, `pedidos360-bff/Dockerfile` y
+  `pedidos360-admin/Dockerfile` (multi-stage `maven:3.9-eclipse-temurin-21` → `eclipse-temurin:21-jre`).
+- **Front**: `pedidos360-front/Dockerfile` compila con `node:22-alpine`
+  (config Angular **`local`**, que **no** aplica el `fileReplacement` a
+  `environment.prod.ts`, por lo que usa `bffUrl: http://localhost:8085` y
+  `apiGateway.enabled=false`) y se sirve con `nginx:alpine` (`nginx.conf`, fallback SPA).
+- Networking interno: el backend y el admin apuntan a `rabbitmq-node1:5672`/`:15672`;
+  el BFF al backend `http://backend:8090`. El **navegador** (host) llama al BFF en
+  `http://localhost:8085` (CORS y Redirect URI de Azure ya usan `http://localhost:4200`).
+- ⚠️ No ejecutar a la vez el compose de la raíz y `infra/rabbitmq/docker-compose.yml`
+  (usan los mismos puertos 5672/15672/5673/15673).
+
+## Puesta en marcha (local, sin Docker)
 
 ```bash
 # 0) RabbitMQ → clúster local de 2 nodos (5672/5673; UI 15672/15673, admin/admin)
