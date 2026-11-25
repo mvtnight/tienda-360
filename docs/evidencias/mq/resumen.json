@@ -1,5 +1,5 @@
 {
-    "generatedAt":  "2026-10-15 20:29:59",
+    "generatedAt":  "2026-11-25 20:44:44",
     "mgmtUrl":  "http://localhost:15672",
     "clusterName":  "rabbit@rabbitmq-node1",
     "rabbitmqVersion":  "3.13.7",

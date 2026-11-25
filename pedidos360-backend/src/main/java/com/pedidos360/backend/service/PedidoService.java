@@ -1,5 +1,6 @@
 package com.pedidos360.backend.service;
 
+import com.pedidos360.backend.config.RabbitConfig;
 import com.pedidos360.backend.dto.PedidoRequest;
 import com.pedidos360.backend.dto.PedidoResponse;
 import com.pedidos360.backend.messaging.EventoPublisher;
@@ -42,7 +43,7 @@ public class PedidoService {
         pedido.setTotal(request.total());
         pedido.setCreador(creador);
         PedidoResponse response = toResponse(repository.save(pedido));
-        publisher.notificar(PedidoEvento.de("pedido.creado", response.id(), response.cliente(),
+        publisher.notificar(PedidoEvento.de(RabbitConfig.EVT_PEDIDO_CREADO, response.id(), response.cliente(),
                 response.email(), response.estado().name(), response.total(),
                 "Pedido creado con " + response.items().size() + " item(s)"));
         return response;
@@ -54,10 +55,10 @@ public class PedidoService {
             if (pedido.getEstado() != EstadoPedido.CANCELADO) {
                 pedido.setEstado(EstadoPedido.CANCELADO);
                 repository.save(pedido);
-                publisher.notificar(PedidoEvento.de("pedido.cancelado", pedido.getId(), pedido.getCliente(),
+                publisher.notificar(PedidoEvento.de(RabbitConfig.EVT_PEDIDO_CANCELADO, pedido.getId(), pedido.getCliente(),
                         pedido.getEmail(), pedido.getEstado().name(), pedido.getTotal(),
                         "Pedido cancelado por el administrador"));
-                publisher.ticket("cancelacion", PedidoEvento.de("ticket.abierto", pedido.getId(),
+                publisher.ticket(RabbitConfig.RK_TICKET_CANCELACION, PedidoEvento.de(RabbitConfig.EVT_TICKET_ABIERTO, pedido.getId(),
                         pedido.getCliente(), pedido.getEmail(), pedido.getEstado().name(), pedido.getTotal(),
                         "Ticket automatico: pedido cancelado"));
             }
@@ -70,7 +71,7 @@ public class PedidoService {
         return repository.findById(id).map(pedido -> {
             pedido.setEstado(estado);
             repository.save(pedido);
-            publisher.notificar(PedidoEvento.de("pedido.estado", pedido.getId(), pedido.getCliente(),
+            publisher.notificar(PedidoEvento.de(RabbitConfig.EVT_PEDIDO_ESTADO, pedido.getId(), pedido.getCliente(),
                     pedido.getEmail(), pedido.getEstado().name(), pedido.getTotal(),
                     "Estado actualizado a " + pedido.getEstado().name()));
             return true;

@@ -1,4 +1,4 @@
-﻿# Evidencias Mensajeria RabbitMQ - 2026-10-15 20:29
+﻿# Evidencias Mensajeria RabbitMQ - 2026-11-25 20:44
 
 Cluster: rabbit@rabbitmq-node1  (RabbitMQ 3.13.7)
 

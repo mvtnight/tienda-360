@@ -1,6 +1,9 @@
-package com.pedidos360.backend.messaging;
+package com.pedidos360.backend.messaging.documento;
 
 import com.pedidos360.backend.config.RabbitConfig;
+import com.pedidos360.backend.messaging.AbstractEventoListener;
+import com.pedidos360.backend.messaging.EventoPublisher;
+import com.pedidos360.backend.messaging.PedidoEvento;
 import com.rabbitmq.client.Channel;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -46,9 +49,10 @@ public class DocumentoListener extends AbstractEventoListener {
 
         // Pedidos de alto monto generan un ticket de revision (Topic ticket.*)
         if (evento.total() != null && evento.total().compareTo(MONTO_REVISION) >= 0) {
-            publisher.ticket("abierto", PedidoEvento.de("ticket.abierto", evento.pedidoId(),
-                    evento.cliente(), evento.email(), evento.estado(), evento.total(),
-                    "Revision por monto alto del pedido " + evento.pedidoId()));
+            publisher.ticket(RabbitConfig.RK_TICKET_ABIERTO,
+                    PedidoEvento.de(RabbitConfig.EVT_TICKET_ABIERTO, evento.pedidoId(),
+                            evento.cliente(), evento.email(), evento.estado(), evento.total(),
+                            "Revision por monto alto del pedido " + evento.pedidoId()));
         }
     }
 }

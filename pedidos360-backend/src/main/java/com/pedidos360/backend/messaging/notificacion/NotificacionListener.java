@@ -1,6 +1,9 @@
-package com.pedidos360.backend.messaging;
+package com.pedidos360.backend.messaging.notificacion;
 
 import com.pedidos360.backend.config.RabbitConfig;
+import com.pedidos360.backend.messaging.AbstractEventoListener;
+import com.pedidos360.backend.messaging.EventoPublisher;
+import com.pedidos360.backend.messaging.PedidoEvento;
 import com.rabbitmq.client.Channel;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -42,8 +45,9 @@ public class NotificacionListener extends AbstractEventoListener {
                 evento.tipo(), evento.email(), evento.pedidoId());
 
         // Encadena el siguiente dominio: generacion de documento (Topic)
-        publisher.documento("generado", PedidoEvento.de("documento.generado", evento.pedidoId(),
-                evento.cliente(), evento.email(), evento.estado(), evento.total(),
-                "Comprobante del pedido " + evento.pedidoId()));
+        publisher.documento(RabbitConfig.RK_DOCUMENTO_GENERADO,
+                PedidoEvento.de(RabbitConfig.EVT_DOCUMENTO_GENERADO, evento.pedidoId(),
+                        evento.cliente(), evento.email(), evento.estado(), evento.total(),
+                        "Comprobante del pedido " + evento.pedidoId()));
     }
 }

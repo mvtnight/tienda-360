@@ -561,3 +561,39 @@ Antes de entregar en AVA / Correo y presentar, verifica cada ítem:
 - [ ] Clúster de 2 Nodos de RabbitMQ mediante `docker-compose`.
 - [ ] Consola RabbitMQ mostrando 3 colas + 3 DLQs y Exchanges de tipo `Direct` y `Topic`.
 - [ ] Presentación preparada para una duración entre 5 y 10 minutos con lenguaje técnico apropiado.
+
+### Estado verificado el 2026-11-25 (stack Docker local)
+
+El enunciado original de EP4 hablaba de API Manager/CloudFront/EC2; esos recursos
+se dieron de baja y el mismo sistema se ejecuta hoy con `docker-compose.yml` en
+la raíz. El checklist se cierra sobre esa ejecución real:
+
+| # | Ítems (EP3) | Estado | Dónde verificarlo |
+|---|---|---|---|
+| 1 | `.gitignore` en Frontend y Backend | ✅ | `.gitignore` de cada módulo (sin `target/`, `node_modules/` ni `.env`) |
+| 2 | Nombres centralizados | ✅ | `backend/config/RabbitConfig.java` + `admin/config/RabbitConfig.java`; `Dominio` y `EventoPublisher` solo usan constantes |
+| 3 | Beans explícitos 3 colas + 3 DLQ + Direct/Topic + bindings | ✅ | `backend/config/RabbitConfig.java` |
+| 4 | Sin configuración RabbitMQ en `@Service` de negocio | ✅ | `PedidoService` solo inyecta `EventoPublisher` |
+| 5 | Consumidores por dominio con `@RabbitListener` | ✅ | `messaging/notificacion`, `messaging/documento`, `messaging/ticket` |
+| 6 | ACK manual + NACK → DLQ con logs | ✅ | `AbstractEventoListener` + `manualAckFactory`; demo `FORZAR_DLQ` |
+| 7 | REST admin `POST`/`DELETE` | ✅ | `admin/web/AdminController.java` (`:8091`) |
+| 8 | `RabbitAdminService` + DTOs `@Valid` | ✅ | `admin/service/RabbitAdminService.java`, `admin/dto/*Request.java` |
+
+| Ítems (EP4, adaptados a Docker) | Estado | Evidencia |
+|---|---|---|
+| Health / rechazo sin JWT (401) | ✅ | `front :4200` y `/health :8090/:8091` → 200; `/bff/pedidos` → 401; aceptación con JWT cubierta por `AdminControllerIT`/`PedidoApiTest` (`with(jwt())`) |
+| Clúster RabbitMQ de 2 nodos | ✅ | `rabbit@rabbitmq-node1` y `rabbit@rabbitmq-node2` running (`docker compose ps`, UI `:15672`/`:15673`) |
+| 3 colas + 3 DLQ y exchanges Direct/Topic | ✅ | `docs/evidencias/mq/resumen.md` y `resumen.json` |
+| Cadena notificación → documento → ticket | ✅ | `routed=true` en los 3 dominios (script de evidencias) |
+| DLQ tras reintentos | ✅ | `notificaciones.pedidos.dlq` recibe el evento `FORZAR_DLQ` |
+| Guion 5–10 min | ✅ | `docs/guion-EP4-pedidos360.md`, `docs/GUIA-DEFENSA.txt`, `docs/presentacion/` |
+
+**Comandos de la demo (reproducible):**
+
+```powershell
+docker compose up --build -d
+powershell -ExecutionPolicy Bypass -File infra\scripts\evidencias-mensajeria.ps1 -OutDir "docs\evidencias\mq"
+```
+
+Tests: **18 OK** (6 `PedidoApiTest` + 12 `AdminControllerIT`), ejecutados con
+`docker run --rm -v <módulo>:/app -w /app maven:3.9-eclipse-temurin-21 mvn -B test`.

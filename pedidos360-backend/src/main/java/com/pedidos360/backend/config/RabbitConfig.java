@@ -13,6 +13,7 @@ import org.springframework.amqp.rabbit.connection.ConnectionFactory;
 import org.springframework.amqp.rabbit.core.RabbitAdmin;
 import org.springframework.amqp.support.converter.Jackson2JsonMessageConverter;
 import org.springframework.amqp.support.converter.MessageConverter;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -33,26 +34,42 @@ import org.springframework.context.annotation.Configuration;
 @EnableRabbit
 public class RabbitConfig {
 
+    /** Permite desactivar el arranque de listeners en pruebas sin broker. */
+    @Value("${app.rabbitmq.listener-auto-startup:true}")
+    private boolean listenerAutoStartup;
+
     // ---- Dominio: notificaciones (Direct) ----
     public static final String EX_NOTIFICACION = "pedido.notificacion";
-    public static final String EX_NOTIFICACION_DLX = "pedido.notificacion.dlx";
+    public static final String EX_NOTIFICACION_DLX = EX_NOTIFICACION + ".dlx";
     public static final String Q_NOTIFICACION = "notificaciones.pedidos";
-    public static final String Q_NOTIFICACION_DLQ = "notificaciones.pedidos.dlq";
-    public static final String RK_NOTIFICACION = "pedido.notificacion";
+    public static final String Q_NOTIFICACION_DLQ = Q_NOTIFICACION + ".dlq";
+    public static final String RK_NOTIFICACION = EX_NOTIFICACION;
 
     // ---- Dominio: documentos (Topic) ----
     public static final String EX_DOCUMENTO = "pedido.documento";
-    public static final String EX_DOCUMENTO_DLX = "pedido.documento.dlx";
+    public static final String EX_DOCUMENTO_DLX = EX_DOCUMENTO + ".dlx";
     public static final String Q_DOCUMENTO = "documentos.pedidos";
-    public static final String Q_DOCUMENTO_DLQ = "documentos.pedidos.dlq";
-    public static final String RK_DOCUMENTO = "pedido.documento.*";
+    public static final String Q_DOCUMENTO_DLQ = Q_DOCUMENTO + ".dlq";
+    public static final String RK_DOCUMENTO_PREFIJO = EX_DOCUMENTO + ".";
+    public static final String RK_DOCUMENTO = RK_DOCUMENTO_PREFIJO + "*";
+    public static final String RK_DOCUMENTO_GENERADO = RK_DOCUMENTO_PREFIJO + "generado";
 
     // ---- Dominio: tickets (Topic) ----
     public static final String EX_TICKET = "ticket";
-    public static final String EX_TICKET_DLX = "ticket.dlx";
+    public static final String EX_TICKET_DLX = EX_TICKET + ".dlx";
     public static final String Q_TICKET = "tickets.pedidos";
-    public static final String Q_TICKET_DLQ = "tickets.pedidos.dlq";
-    public static final String RK_TICKET = "ticket.*";
+    public static final String Q_TICKET_DLQ = Q_TICKET + ".dlq";
+    public static final String RK_TICKET_PREFIJO = EX_TICKET + ".";
+    public static final String RK_TICKET = RK_TICKET_PREFIJO + "*";
+    public static final String RK_TICKET_ABIERTO = RK_TICKET_PREFIJO + "abierto";
+    public static final String RK_TICKET_CANCELACION = RK_TICKET_PREFIJO + "cancelacion";
+
+    // ---- Tipos de evento de dominio (payload) ----
+    public static final String EVT_PEDIDO_CREADO = "pedido.creado";
+    public static final String EVT_PEDIDO_ESTADO = "pedido.estado";
+    public static final String EVT_PEDIDO_CANCELADO = "pedido.cancelado";
+    public static final String EVT_DOCUMENTO_GENERADO = "documento.generado";
+    public static final String EVT_TICKET_ABIERTO = "ticket.abierto";
 
     // ------------------------------------------------------------------
     // Exchanges
@@ -155,6 +172,7 @@ public class RabbitConfig {
         factory.setAcknowledgeMode(AcknowledgeMode.MANUAL);
         factory.setDefaultRequeueRejected(false);
         factory.setMissingQueuesFatal(false);
+        factory.setAutoStartup(listenerAutoStartup);
         return factory;
     }
 }

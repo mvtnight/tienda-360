@@ -157,6 +157,28 @@ docker compose down -v           # apagar y borrar volúmenes (reinicia RabbitMQ
 - ⚠️ No ejecutar a la vez el compose de la raíz y `infra/rabbitmq/docker-compose.yml`
   (usan los mismos puertos 5672/15672/5673/15673).
 
+### Si Docker Desktop se reinicia y algo no responde
+
+Los contenedores se levantan solos (`restart: unless-stopped`), pero el proxy de
+puertos de Docker Desktop puede quedar desactualizado para los contenedores
+antiguos, y `rabbitmq-node2` puede quedar en `Exited`. Comprobación y arreglo:
+
+```powershell
+docker compose ps                                  # node2 debe estar Up; si no:
+docker compose up -d rabbitmq-node2                # reincorporarlo al clúster
+curl.exe http://localhost:4200/                    # 200
+curl.exe http://localhost:8090/health              # 200
+curl.exe http://localhost:8091/health              # 200
+curl.exe http://localhost:8085/bff/pedidos         # 401 (sin JWT, esperado)
+```
+
+Si alguno de los servicios Java o el front da `000` / conexión reiniciada,
+recrearlos para regenerar el mapeo de puertos:
+
+```powershell
+docker compose up -d --force-recreate backend bff admin front
+```
+
 ## Puesta en marcha (local, sin Docker)
 
 ```bash

@@ -1,6 +1,8 @@
-package com.pedidos360.backend.messaging;
+package com.pedidos360.backend.messaging.ticket;
 
 import com.pedidos360.backend.config.RabbitConfig;
+import com.pedidos360.backend.messaging.AbstractEventoListener;
+import com.pedidos360.backend.messaging.PedidoEvento;
 import com.rabbitmq.client.Channel;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;

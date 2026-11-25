@@ -40,13 +40,13 @@ public class EventoPublisher {
         publicar(RabbitConfig.EX_NOTIFICACION, RabbitConfig.RK_NOTIFICACION, evento);
     }
 
-    /** Dominio documentos (Topic). */
-    public void documento(String subRoutingKey, PedidoEvento evento) {
-        publicar(RabbitConfig.EX_DOCUMENTO, "pedido.documento." + subRoutingKey, evento);
+    /** Dominio documentos (Topic). Recibe la routing key completa desde {@link RabbitConfig}. */
+    public void documento(String routingKey, PedidoEvento evento) {
+        publicar(RabbitConfig.EX_DOCUMENTO, routingKey, evento);
     }
 
-    /** Dominio tickets (Topic). */
-    public void ticket(String subRoutingKey, PedidoEvento evento) {
-        publicar(RabbitConfig.EX_TICKET, "ticket." + subRoutingKey, evento);
+    /** Dominio tickets (Topic). Recibe la routing key completa desde {@link RabbitConfig}. */
+    public void ticket(String routingKey, PedidoEvento evento) {
+        publicar(RabbitConfig.EX_TICKET, routingKey, evento);
     }
 }

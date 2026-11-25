@@ -1,5 +1,6 @@
 package com.pedidos360.admin;
 
+import com.pedidos360.admin.config.RabbitConfig;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -45,7 +46,7 @@ class AdminControllerIT {
         mockMvc.perform(get("/admin/queues")
                         .with(jwt().authorities(new SimpleGrantedAuthority(ADMIN))))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[?(@.nombre=='notificaciones.pedidos')]").exists());
+                .andExpect(jsonPath("$[?(@.nombre=='" + RabbitConfig.Q_NOTIFICACION + "')]").exists());
     }
 
     @Test
@@ -53,7 +54,7 @@ class AdminControllerIT {
         mockMvc.perform(get("/admin/dlq")
                         .with(jwt().authorities(new SimpleGrantedAuthority(ADMIN))))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[?(@.nombre=='notificaciones.pedidos.dlq')]").exists());
+                .andExpect(jsonPath("$[?(@.nombre=='" + RabbitConfig.Q_NOTIFICACION_DLQ + "')]").exists());
     }
 
     @Test
@@ -68,7 +69,7 @@ class AdminControllerIT {
                         .content(body))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.enrutado").value(true))
-                .andExpect(jsonPath("$.exchange").value("pedido.notificacion"));
+                .andExpect(jsonPath("$.exchange").value(RabbitConfig.EX_NOTIFICACION));
     }
 
     @Test
