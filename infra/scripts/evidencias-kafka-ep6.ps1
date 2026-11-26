@@ -48,7 +48,6 @@ if ($LASTEXITCODE -ne 0) {
 
 # ---- 1) levantar stacks --------------------------------------------------
 Write-Host "[1/5] Levantando stack EP5 + cluster EP6..." -ForegroundColor Cyan
-docker compose -p $MainProject -f $MainCompose up -d | Out-Null
 docker compose -p $Project -f $ComposeFile up -d
 Save-Evidence "docker-ps.txt" (docker compose -p $Project -f $ComposeFile ps)
 
