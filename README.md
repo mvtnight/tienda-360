@@ -45,7 +45,7 @@ Sistema de pedidos construido por etapas sobre Azure AD y ejecutado hoy **100 % 
 | `pedidos360-admin/` | 8091 | Microservicio administrador de mensajería. REST para RabbitMQ (colas, exchanges, bindings vía `AmqpAdmin`) y Kafka (tópicos, configuraciones, consumer groups y publicación de eventos vía `AdminClient`). Requiere rol `PEDIDOS_ADMIN`. |
 | `docker-compose.yml` | - | **Stack local completo en Docker**: RabbitMQ (2 nodos) + Zookeeper + Kafka + kafka-ui + backend + BFF + admin + SPA (nginx). Un solo `docker compose up`. |
 | `infra/` | - | CloudFormation (dado de baja), `deploy.ps1`, `rabbitmq-cluster.ps1`, `evidencias-mensajeria.ps1`, `evidencias-kafka.ps1`, user-data. |
-| `docs/` | - | Evidencias y guías: `rubrica-ep3-ep4-dsy1107.md`, `rubrica-ep5-dsy1107.md`, `guion-EP4-pedidos360.md`, `presentacion-EP2.md`, `api-manager-aws-consola.md`, `GUIA-DEFENSA.txt`. |
+| `docs/` | - | Evidencias y guías: `rubrica-ep3-ep4-dsy1107.md`, `rubrica-ep5-dsy1107.md`, `rubrica-ep6-presentacion-dsy1107.md`, `pauta-evaluacion-ep6-presentacion.md`, `pauta-evaluacion-ep6-presentacion.pdf`, `guion-EP4-pedidos360.md`, `presentacion-EP2.md`, `api-manager-aws-consola.md`, `GUIA-DEFENSA.txt`. |
 
 ## Mensajería con RabbitMQ (Etapa 3)
 
@@ -334,3 +334,12 @@ cd pedidos360-admin && ..\pedidos360-backend\mvnw.cmd -Dtest=AdminControllerIT t
 > `-e RABBITMQ_MGMT_URL=http://host.docker.internal:15672`.
 
 Total verificado: **23 tests OK** (6 backend + 17 admin).
+
+
+## Swagger / OpenAPI 3
+
+- **UI:** http://localhost:8090/swagger-ui.html
+- **JSON:** http://localhost:8090/v3/api-docs
+- Esquema **`bearerAuth`**: pega un access token de Azure AD en **Authorize**.
+- Dependencia `springdoc-openapi-starter-webmvc-ui`; rutas `/swagger-ui/**` y `/v3/api-docs/**` son públicas; los endpoints `/api/**` siguen exigiendo JWT + roles.
+- Endpoints documentados: `GET /api/pedidos`, `GET /api/pedidos/{id}`, `POST /api/pedidos`, `PATCH /api/pedidos/{id}/estado`, `DELETE /api/pedidos/{id}` (cancela), `GET /health`.
