@@ -1,8 +1,0 @@
-﻿NAME           IMAGE                             COMMAND                  SERVICE    CREATED       STATUS              PORTS
-ep6-kafka-ui   provectuslabs/kafka-ui:latest     "/bin/sh -c 'java --ÔÇª"   kafka-ui   2 hours ago   Up About a minute   0.0.0.0:8087->8080/tcp, [::]:8087->8080/tcp
-ep6-kafka1     confluentinc/cp-kafka:7.6.1       "/etc/confluent/dockÔÇª"   kafka1     2 hours ago   Up About a minute   0.0.0.0:19092->9092/tcp, [::]:19092->9092/tcp
-ep6-kafka2     confluentinc/cp-kafka:7.6.1       "/etc/confluent/dockÔÇª"   kafka2     2 hours ago   Up About a minute   0.0.0.0:19094->9092/tcp, [::]:19094->9092/tcp
-ep6-kafka3     confluentinc/cp-kafka:7.6.1       "/etc/confluent/dockÔÇª"   kafka3     2 hours ago   Up About a minute   0.0.0.0:19096->9092/tcp, [::]:19096->9092/tcp
-ep6-zoo1       confluentinc/cp-zookeeper:7.6.1   "/etc/confluent/dockÔÇª"   zoo1       2 hours ago   Up About a minute   0.0.0.0:12181->2181/tcp, [::]:12181->2181/tcp
-ep6-zoo2       confluentinc/cp-zookeeper:7.6.1   "/etc/confluent/dockÔÇª"   zoo2       2 hours ago   Up About a minute   0.0.0.0:22181->2181/tcp, [::]:22181->2181/tcp
-ep6-zoo3       confluentinc/cp-zookeeper:7.6.1   "/etc/confluent/dockÔÇª"   zoo3       2 hours ago   Up About a minute   0.0.0.0:32181->2181/tcp, [::]:32181->2181/tcp
