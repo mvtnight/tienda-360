@@ -1,0 +1,6 @@
+﻿
+GROUP            TOPIC                     PARTITION  CURRENT-OFFSET  LOG-END-OFFSET  LAG             CONSUMER-ID     HOST            CLIENT-ID
+ep6-verificacion pedidos360.pedido.eventos 0          1               2               1               -               -               -
+ep6-verificacion pedidos360.pedido.eventos 1          0               1               1               -               -               -
+ep6-verificacion pedidos360.pedido.eventos 2          0               0               0               -               -               -
+

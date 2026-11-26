@@ -58,10 +58,33 @@ Cubre el indicador **(1)** *arquitectura Kafka + 3 Zookeeper + 3 brokers + dispo
 **(2)** *2 tópicos con 3 particiones + 3 réplicas* y **(3)** *Kafka-ui*.
 Para Pedidos360 (EP5 local single-node 3+2 + réplica 1) ver `docs/rubrica-ep6-presentacion-dsy1107.md`.
 
-## Nota de estado
+## Estado: VERIFICADO (evidencia real)
 
-Compose escrito y revisado; **pendiente de verificación en vivo** porque el daemon de Docker Desktop
-devolvía `500`/`UnknownHost` durante la prueba. Ver § "Recuperar Docker".
+Clúster levantado y validado. Evidencia en `docs/evidencias/kafka-ep6/`:
+
+- `topics-describe.txt` → ambos tópicos `PartitionCount: 3`, `ReplicationFactor: 3`,
+  `Isr: 1,2,3` / `2,1,3` / `3,2,1`, `min.insync.replicas=2`; DLT `1 partición / RF 3`.
+- `brokers.txt` → 3 brokers registrados (`kafka1/2/3:29092`, ids 1/2/3).
+- `lag.txt` → grupo `ep6-verificacion` con **LAG real 1 + 1 + 0** (3 producidos, 1 consumido).
+- `kafka-ui-topics.png` / `kafka-ui-brokers.png` → Kafka-ui `:8087` con 3 particiones, RF 3,
+  **0 réplicas fuera de sincronía**.
+- `docker-ps.txt` → 3 Zookeeper + 3 brokers + Kafka-ui `Up`.
+
+Reproducir: `powershell -NoProfile -ExecutionPolicy Bypass -File .\infra\scripts\evidencias-kafka-ep6.ps1`
+(el script solo levanta EP6; EP5 se asume arriba).
+
+## Recursos (importante en este equipo)
+
+El motor Docker tiene **~3,5 GiB** (host de 7,4 GB). Los brokers JVM por defecto piden ~1 GiB c/u → **OOM
+(`Exited 137`)** al sumar EP5 + EP6. Por eso el compose EP6 fija:
+
+- brokers `KAFKA_HEAP_OPTS=-Xmx512m -Xms256m`
+- Zookeeper `KAFKA_HEAP_OPTS=-Xmx256m -Xms128m`
+- Kafka-ui `JAVA_OPTS=-Xmx256m -Xms128m`
+
+Aun así, **EP5 y EP6 no caben a la vez**: correr **uno a la vez**
+(`docker compose -p pedidos360 stop` antes de EP6 y viceversa). Con más RAM asignada a Docker
+(Settings → Resources) se pueden tener ambos.
 
 ## Recuperar Docker Desktop
 
@@ -73,3 +96,5 @@ Start-Process "C:\Program Files\Docker\Docker\Docker Desktop.exe"
 docker compose -p pedidos360 -f docker-compose.yml up -d            # stack EP5
 docker compose -p pedidos360-ep6 -f docker-compose.ep6.yml up -d     # clúster EP6
 ```
+
+Si el motor devuelve `500` en `/v1.51/...`: `docker desktop restart` (suele recuperarlo en ~1 min).

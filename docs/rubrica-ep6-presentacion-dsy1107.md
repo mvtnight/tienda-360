@@ -16,30 +16,35 @@ Abajo se marca qué se cumple **localmente**, qué está **documentado** y qué 
 
 ### 1 · Arquitectura Kafka + Docker Compose · 10 %
 
-- **Estado:** Kafka **single-node** local (`confluentinc/cp-kafka` + `cp-zookeeper`) en `docker-compose.yml`;
-  producción/consumo + administración implementados; no hay **3 Zookeeper + 3 brokers**.
-- **Evidencia:** `docker-compose.yml`, `pedidos360-backend/.../config/KafkaConfig.java`, `docs/evidencias/kafka/`.
-- **Nivel estimado:** aceptable (60 %) — rol de nodos puede explicarse, pero no se demuestra HA real con 3+3.
-- **Brecha:** `kafka`/`zookeeper` son servicios únicos; replicación = 1.
-- **Recomendación:** ver § "Brechas y ruta al 100 %".
+- **Estado:** **cumplido localmente** con `docker-compose.ep6.yml` (proyecto `pedidos360-ep6`):
+  **3 Zookeeper en ensemble** (`zoo1/2/3`) + **3 brokers** (`kafka1/2/3`, `cp-kafka:7.6.1`),
+  `offsets`/`transaction` replication **3**, `min.insync.replicas=2`, Kafka-ui `:8087`.
+  El `docker-compose.yml` de EP5 (single-node) queda **intacto**.
+- **Evidencia:** `docker-compose.ep6.yml`, `docs/evidencias/kafka-ep6/` (`brokers.txt`, `topics-describe.txt`,
+  `kafka-ui-brokers.png`, `docker-ps.txt`), `infra/scripts/evidencias-kafka-ep6.ps1`.
+- **Nivel estimado:** **muy bueno (90 %)** — 3+3 real verificado; falta prueba de **failover** matando un broker.
+- **Nota de recursos:** el motor Docker de este equipo tiene ~3,5 GiB; EP5 + EP6 simultáneos no caben.
+  Se corren **uno a la vez** (evidencia EP6 capturada, luego EP5 restaurado).
 
 ### 2 · Dos tópicos con 3 particiones + 3 réplicas · 10 %
 
-- **Estado:** **2 tópicos** (`pedidos360.pedido.eventos`, `pedidos360.pedido.auditoria`) + DLTs.
-  Particiones **3 (eventos) / 2 (auditoría)**; **réplicas = 1**; retention **7 d `delete`** vs **30 d `compact`**.
-- **Evidencia:** `KafkaTopics.java`, `KafkaConfig.topic*`, `docs/rubrica-ep5-dsy1107.md`.
-- **Nivel estimado:** aceptable (60 %).
-- **Brecha:** la pauta pide **3 particiones + 3 réplicas** en ambos tópicos y nuestra auditoría usa 2 particiones
-  (intencional: snapshot compact por `pedidoId`, 2 grupos). Con **1 broker** no se puede réplica 3.
-- **Recomendación:** en un clúster de 3 brokers, `replicas(3)` y `auditoria` `partitions(3)`; o documentar la justificación.
+- **Estado:** **cumplido** en el clúster EP6: `pedidos360.pedido.eventos` y `pedidos360.pedido.auditoria`
+  con **3 particiones + replication factor 3 + Isr 1,2,3**; DLTs `1 partición / 3 réplicas`;
+  retention **7 d `delete`** vs **30 d `compact`**, `min.insync.replicas=2`.
+- **Evidencia:** `docs/evidencias/kafka-ep6/topics-describe.txt` (PartitionCount 3 / ReplicationFactor 3),
+  `kafka-ui-topics.png` (0 réplicas fuera de sincronía).
+- **Nivel estimado:** **muy bueno (100 %)**.
+- **Contraste EP5:** en `docker-compose.yml` (single broker) los tópicos siguen 3/2 particiones y réplica 1;
+  es una decisión documentada, no un defecto. El clúster 3+3 vive en el compose EP6.
 
 ### 3 · Kafka UI + Docker Compose · 5 %
 
-- **Estado:** `kafka-ui` (`provectuslabs/kafka-ui`) en compose, `http://localhost:8086`.
-- **Evidencia:** `docker-compose.yml`, `docs/evidencias/kafka/`.
-- **Nivel estimado:** buen (80 %).
+- **Estado:** `kafka-ui` en ambos stacks: EP5 `http://localhost:8086` y **EP6 `http://localhost:8087`**
+  (cluster `pedidos360-ep6`, 3 brokers, tópicos 3/3).
+- **Evidencia:** `docs/evidencias/kafka-ep6/kafka-ui-topics.png`, `kafka-ui-brokers.png`.
+- **Nivel estimado:** **muy bueno (90 %)**.
 - **Brecha conocida:** vista `consumer-groups` de Kafka-ui da 404; se usa **CLI `kafka-consumer-groups`** o el
-  microservicio admin (`/admin/kafka/groups`) como alternativa. Brokers/tópicos/particiones/mensajes sí se ven.
+  microservicio admin (`/admin/kafka/groups`). Brokers/tópicos/particiones/mensajes sí se ven.
 
 ### 4 · Producción y consumo de eventos entre microservicios · 12 %
 
@@ -73,20 +78,20 @@ Abajo se marca qué se cumple **localmente**, qué está **documentado** y qué 
 
 ### 7 · Administración Kafka · 15 %
 
-- **Estado:** particiones, réplicas (1), retention, cleanup `delete`/`compact`, consumer groups, offsets;
-  **microservicio admin** REST `/admin/kafka/**` (`KafkaAdminService`, `AdminClient`) para crear/listar tópicos,
-  configuraciones, grupos, miembros y publicar eventos; CLI. `spring.kafka.*` configurado.
-- **Evidencia:** `pedidos360-admin`, `docs/rubrica-ep5-dsy1107.md`, `infra/scripts/evidencias-kafka.ps1`.
-- **Nivel estimado:** buen (80 %).
-- **Brecha:** réplicas=1; falta operar un clúster real.
-- **Recomendación:** probar ISR/failover con 3 brokers.
+- **Estado:** particiones, **réplicas 3 / ISR 3** (clúster EP6), retention, cleanup `delete`/`compact`,
+  consumer groups, offsets; **microservicio admin** REST `/admin/kafka/**` (`KafkaAdminService`, `AdminClient`)
+  para crear/listar tópicos, configuraciones, grupos, miembros y publicar eventos; CLI.
+- **Evidencia:** `pedidos360-admin`, `docs/evidencias/kafka-ep6/`, `infra/scripts/evidencias-kafka-ep6.ps1`.
+- **Nivel estimado:** **muy bueno (90 %)**.
+- **Brecha:** falta demo de **failover** (matar broker y ver reelección de líder con ISR 2).
 
 ### 8 · Supervisión: offsets, lag, distribución · 15 %
 
-- **Estado:** **Kafka-ui** + **CLI `kafka-consumer-groups --describe`**; verificado **LAG=0** y 2 miembros por grupo;
-  offsets de tópico/DLT; `docs/evidencias/kafka/`.
-- **Evidencia:** `docs/rubrica-ep5-dsy1107.md`, `infra/scripts/evidencias-kafka.ps1`.
-- **Nivel estimado:** buen (80 %).
+- **Estado:** **Kafka-ui** (`:8086` EP5, `:8087` EP6) + **CLI `kafka-consumer-groups --describe`**;
+  verificado **LAG real** en EP6 (`ep6-verificacion`: 1, 1, 0) y distribución de líderes por broker (2,3,1);
+  `docs/evidencias/kafka-ep6/lag.txt` y `consumer-groups.txt`.
+- **Evidencia:** `docs/rubrica-ep5-dsy1107.md`, `docs/evidencias/kafka-ep6/`, `infra/scripts/evidencias-kafka-ep6.ps1`.
+- **Nivel estimado:** **muy bueno (90 %)**.
 - **Brecha:** Kafka-ui consumer-groups 404 (usar CLI/admin); sin alertas externas de lag.
 - **Recomendación:** exponer un panel de lag desde `/admin/kafka/groups` o Prometheus/Grafana.
 
@@ -117,7 +122,7 @@ Abajo se marca qué se cumple **localmente**, qué está **documentado** y qué 
 | 3 colas + DLQ | `notificaciones.pedidos`, `documentos.pedidos`, `tickets.pedidos` + `*.dlq` | **EP3**, 3 + 3 DLQ |
 | Exchanges direct + topic | `pedido.notificacion` (direct), `pedido.documento`/`ticket` (topic) + `.dlx` | **EP3** |
 | docker-compose cloud RabbitMQ/Kafka | `docker-compose.yml` local | cloud no activo |
-| Kafka-ui: **2 tópicos, 3 particiones, 3 réplicas** | 2 tópicos; **3/2 particiones; réplicas 1** | ver brecha |
+| Kafka-ui: **2 tópicos, 3 particiones, 3 réplicas** | **EP6 `docker-compose.ep6.yml`: 3/3 verificado** (EP5 single-node sigue 3/2 y RF 1) | ver `docs/evidencias/kafka-ep6/` |
 | Presentación 5–10 min, orden + lenguaje técnico | `docs/GUIA-DEFENSA.txt` | guion EP5 + pauta EP6 |
 
 ## Reconciliación EP5 vs. EP6 (importante para la defensa)
@@ -131,9 +136,11 @@ Abajo se marca qué se cumple **localmente**, qué está **documentado** y qué 
 
 ## Brechas y ruta al 100 % (si se quiere EP6 completo)
 
-1. **Clúster Kafka real:** 3 Zookeeper + 3 brokers (compose `kafka-cluster`), `replicas(3)` en `KafkaConfig`,
-   `KAFKA_BOOTSTRAP_SERVERS=kafka1,kafka2,kafka3`; mostrar ISR/failover + lag.
-2. **Tópicos 3 + 3:** `EVENTOS_PARTICIONES=3`, `AUDITORIA_PARTICIONES=3`, `REPLICACION=3`.
+1. ~~**Clúster Kafka real:** 3 Zookeeper + 3 brokers~~ → **hecho** en `docker-compose.ep6.yml` (proyecto
+   `pedidos360-ep6`), verificado con `topics-describe.txt` (ISR 1,2,3) y `kafka-ui-brokers.png`.
+   Queda **demo de failover** (parar `ep6-kafka2` y ver reelección de líder).
+2. ~~**Tópicos 3 + 3**~~ → **hecho**: `pedidos360.pedido.eventos` y `pedidos360.pedido.auditoria`
+   con 3 particiones + RF 3 + `min.insync.replicas=2`; DLT 1/3.
 3. **Kafka-ui consumer-groups:** verificar página o usar CLI/`/admin/kafka/groups`.
 4. **Reacción por evento:** listener que actualice un **read-model**/dispare notificaciones sin re-escribir `pedidos`.
 5. **Cloud (opcional, contradice requisito local):** API Manager + IDaaS + despliegue; hoy **BFF local** + docs.
@@ -142,6 +149,10 @@ Abajo se marca qué se cumple **localmente**, qué está **documentado** y qué 
 ## Evidencia ya generada
 
 - `docs/rubrica-ep5-dsy1107.md` — **EP5 9/9 (100 %)**.
-- `docs/evidencias/kafka/` + `infra/scripts/evidencias-kafka.ps1` — reproducible.
+- `docs/evidencias/kafka/` + `infra/scripts/evidencias-kafka.ps1` — reproducible (EP5).
+- `docs/evidencias/kafka-ep6/` + `infra/scripts/evidencias-kafka-ep6.ps1` — **clúster 3+3 verificado**:
+  `docker-ps.txt`, `brokers.txt`, `topics-describe.txt`, `consumer-groups.txt`, `lag.txt`,
+  `produce-consume.txt`, `kafka-ui-topics.png`, `kafka-ui-brokers.png`, `resumen.md`.
 - `docs/pauta-evaluacion-ep6-presentacion.pdf` / `.md` — pauta incorporada.
 - Swagger: `http://localhost:8090/swagger-ui.html`, `/v3/api-docs`.
+- `docs/ep6-kafka-cluster.md` — cómo levantar el clúster y notas de recursos.

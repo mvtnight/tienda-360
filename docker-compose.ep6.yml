@@ -42,6 +42,8 @@ services:
       ZOOKEEPER_INIT_LIMIT: 5
       ZOOKEEPER_SYNC_LIMIT: 2
       ZOOKEEPER_SERVERS: zoo1:2888:3888;zoo2:2888:3888;zoo3:2888:3888
+      # Heap acotado: el motor Docker de este equipo tiene ~3.5 GiB compartidos
+      KAFKA_HEAP_OPTS: "-Xmx256m -Xms128m"
     volumes:
       - zoo1-data:/var/lib/zookeeper/data
 
@@ -59,6 +61,8 @@ services:
       ZOOKEEPER_INIT_LIMIT: 5
       ZOOKEEPER_SYNC_LIMIT: 2
       ZOOKEEPER_SERVERS: zoo1:2888:3888;zoo2:2888:3888;zoo3:2888:3888
+      # Heap acotado: el motor Docker de este equipo tiene ~3.5 GiB compartidos
+      KAFKA_HEAP_OPTS: "-Xmx256m -Xms128m"
     volumes:
       - zoo2-data:/var/lib/zookeeper/data
 
@@ -76,6 +80,8 @@ services:
       ZOOKEEPER_INIT_LIMIT: 5
       ZOOKEEPER_SYNC_LIMIT: 2
       ZOOKEEPER_SERVERS: zoo1:2888:3888;zoo2:2888:3888;zoo3:2888:3888
+      # Heap acotado: el motor Docker de este equipo tiene ~3.5 GiB compartidos
+      KAFKA_HEAP_OPTS: "-Xmx256m -Xms128m"
     volumes:
       - zoo3-data:/var/lib/zookeeper/data
 
@@ -104,6 +110,8 @@ services:
       KAFKA_MIN_INSYNC_REPLICAS: 2
       KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
       KAFKA_LOG_DIRS: /var/lib/kafka/data
+      # Heap acotado (antes ~1 GiB/broker -> OOM 137 con 3 brokers + EP5)
+      KAFKA_HEAP_OPTS: "-Xmx512m -Xms256m"
     volumes:
       - kafka1-data:/var/lib/kafka/data
 
@@ -131,6 +139,8 @@ services:
       KAFKA_MIN_INSYNC_REPLICAS: 2
       KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
       KAFKA_LOG_DIRS: /var/lib/kafka/data
+      # Heap acotado (antes ~1 GiB/broker -> OOM 137 con 3 brokers + EP5)
+      KAFKA_HEAP_OPTS: "-Xmx512m -Xms256m"
     volumes:
       - kafka2-data:/var/lib/kafka/data
 
@@ -158,6 +168,8 @@ services:
       KAFKA_MIN_INSYNC_REPLICAS: 2
       KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
       KAFKA_LOG_DIRS: /var/lib/kafka/data
+      # Heap acotado (antes ~1 GiB/broker -> OOM 137 con 3 brokers + EP5)
+      KAFKA_HEAP_OPTS: "-Xmx512m -Xms256m"
     volumes:
       - kafka3-data:/var/lib/kafka/data
 
@@ -173,3 +185,4 @@ services:
       KAFKA_CLUSTERS_0_NAME: pedidos360-ep6
       KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka1:29092,kafka2:29092,kafka3:29092
       KAFKA_CLUSTERS_0_ZOOKEEPER: zoo1:2181
+      JAVA_OPTS: "-Xmx256m -Xms128m"

@@ -2,7 +2,7 @@
 # Pedidos360 · EP6 · Evidencia Kafka cluster 3 + 3 (PPT)
 #
 # Hace TODO automático cuando el daemon de Docker responde:
-#   1. levanta stack EP5 (pedidos360) + clúster EP6 (pedidos360-ep6)
+#   1. levanta el clúster EP6 (pedidos360-ep6)
 #   2. crea 2 topicos con 3 particiones + 3 replicas + DLT (1/3)
 #   3. captura brokers, ISR/réplicas, consumer groups, offsets/lag
 #   4. publica y consume eventos
@@ -47,7 +47,7 @@ if ($LASTEXITCODE -ne 0) {
 }
 
 # ---- 1) levantar stacks --------------------------------------------------
-Write-Host "[1/5] Levantando stack EP5 + cluster EP6..." -ForegroundColor Cyan
+Write-Host "[1/5] Levantando cluster EP6 (EP5 se asume arriba)..." -ForegroundColor Cyan
 docker compose -p $Project -f $ComposeFile up -d
 Save-Evidence "docker-ps.txt" (docker compose -p $Project -f $ComposeFile ps)
 
@@ -100,16 +100,20 @@ Save-Evidence "consumer-groups.txt" (
 # ---- 5) producir + consumir + lag ---------------------------------------
 Write-Host "[5/5] Producir + consumir + lag (grupo ep6-verificacion)..." -ForegroundColor Cyan
 $ahora = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
-$key = "ep6-$ahora"
 $msg = '{"tipo":"pedido.creado","pedidoId":6600,"cliente":"EP6","email":"ep6@acme.com","estado":"RECIBIDO","total":123.45,"ocurridoEn":' + $ahora + ',"detalle":"evidencia ep6 kafka 3+3"}'
-"$key|$msg" | & docker exec -i $Kafka kafka-console-producer --bootstrap-server $Bootstrap `
-    --topic $eventos --property parse.key=true --property "key.separator=|" 2>$null | Out-Null
+# 3 mensajes con la misma key -> misma particion (hash) para mostrar lag medible
+@("ep6-a", "ep6-b", "ep6-c") | ForEach-Object {
+    "$_|$msg" | & docker exec -i $Kafka kafka-console-producer --bootstrap-server $Bootstrap `
+        --topic $eventos --property parse.key=true --property "key.separator=|" 2>$null | Out-Null
+}
 
+# Consumir SOLO 1 de los 3 con un grupo real -> debe quedar LAG=2
 $consumido = docker exec $Kafka kafka-console-consumer --bootstrap-server $Bootstrap `
-    --topic $eventos --partition 0 --from-beginning --max-messages 1 --timeout-ms 15000 2>$null
+    --topic $eventos --group ep6-verificacion --from-beginning --max-messages 1 --timeout-ms 20000 2>$null
+Start-Sleep -Seconds 2
 $lag = docker exec $Kafka kafka-consumer-groups --bootstrap-server $Bootstrap `
-    --group ep6-verificacion --topic $eventos 2>$null
-Save-Evidence "produce-consume.txt" ("PUBLICADO: $key|$msg`n`nCONSUMIDO: $($consumido | Out-String)")
+    --describe --group ep6-verificacion 2>$null
+Save-Evidence "produce-consume.txt" ("PUBLICADO (3): ep6-a|$msg`nep6-b|$msg`nep6-c|$msg`n`nCONSUMIDO (1): $($consumido | Out-String)")
 Save-Evidence "lag.txt" ($lag | Out-String)
 
 # ---- resumen -------------------------------------------------------------

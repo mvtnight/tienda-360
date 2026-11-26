@@ -1,0 +1,6 @@
+﻿PUBLICADO (3): ep6-a|{"tipo":"pedido.creado","pedidoId":6600,"cliente":"EP6","email":"ep6@acme.com","estado":"RECIBIDO","total":123.45,"ocurridoEn":1795730581,"detalle":"evidencia ep6 kafka 3+3"}
+ep6-b|{"tipo":"pedido.creado","pedidoId":6600,"cliente":"EP6","email":"ep6@acme.com","estado":"RECIBIDO","total":123.45,"ocurridoEn":1795730581,"detalle":"evidencia ep6 kafka 3+3"}
+ep6-c|{"tipo":"pedido.creado","pedidoId":6600,"cliente":"EP6","email":"ep6@acme.com","estado":"RECIBIDO","total":123.45,"ocurridoEn":1795730581,"detalle":"evidencia ep6 kafka 3+3"}
+
+CONSUMIDO (1): {"tipo":"pedido.creado","pedidoId":6600,"cliente":"EP6","email":"ep6@acme.com","estado":"RECIBIDO","total":123.45,"ocurridoEn":1795730581,"detalle":"evidencia ep6 kafka 3+3"}
+
