@@ -17,6 +17,7 @@ function decodeRolesFromAccessToken(token: string): string[] {
 export class AuthStateService {
   private readonly isAuthenticated = signal(false);
   private readonly userRoles = signal<string[]>([]);
+  private readonly loginErrorSignal = signal('');
 
   constructor(private readonly msal: MsalService) {
     const account = this.msal.instance.getAllAccounts()[0];
@@ -28,6 +29,43 @@ export class AuthStateService {
 
   authenticated = this.isAuthenticated.asReadonly();
   roles = this.userRoles.asReadonly();
+  loginError = this.loginErrorSignal.asReadonly();
+
+  /**
+   * Inicia el flujo Authorization Code + PKCE.
+   *
+   * IMPORTANTE: MsalService.loginRedirect() devuelve un Observable frío
+   * (from(this.instance.loginRedirect(...))). Sin .subscribe() el redirect
+   * a Azure AD nunca se ejecuta. Se piden los scopes de la API en el propio
+   * login para que el consentimiento quede concedido antes de llamar al BFF.
+   */
+  login(): void {
+    this.loginErrorSignal.set('');
+    this.msal
+      .loginRedirect({ scopes: ['openid', 'profile', environment.apiScope] })
+      .subscribe({
+        error: (e) => this.registrarErrorLogin(e)
+      });
+  }
+
+  logout(): void {
+    this.loginErrorSignal.set('');
+    this.msal.logoutRedirect().subscribe({
+      error: (e) => this.registrarErrorLogin(e)
+    });
+  }
+
+  limpiarErrorLogin(): void {
+    this.loginErrorSignal.set('');
+  }
+
+  private registrarErrorLogin(e: unknown): void {
+    console.error('MSAL login/logout error', e);
+    const detalle = e as { errorMessage?: string; message?: string };
+    this.loginErrorSignal.set(
+      detalle?.errorMessage || detalle?.message || 'No se pudo iniciar el flujo de autenticación.'
+    );
+  }
 
   /**
    * Obtiene en silencio un access_token para el BFF y extrae el claim

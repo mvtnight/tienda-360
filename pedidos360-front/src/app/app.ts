@@ -18,11 +18,11 @@ export class App {
   ) {}
 
   login(): void {
-    this.msal.loginRedirect();
+    this.authState.login();
   }
 
   logout(): void {
-    this.msal.logoutRedirect();
+    this.authState.logout();
   }
 
   get userName(): string {

@@ -1,6 +1,5 @@
 import { Component } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { MsalService } from '@azure/msal-angular';
 
 import { AuthStateService } from '../../services/auth-state.service';
 
@@ -13,9 +12,9 @@ import { AuthStateService } from '../../services/auth-state.service';
       <span class="eyebrow">Desarrollo Cloud Native · DSY1107</span>
       <h1>Pedidos360</h1>
       <p>
-        SPA protegida con Azure AD (MSAL). El frontend sólo habla con el
-        <strong>BFF</strong>; el BFF y el API Gateway validan el token antes de
-        llegar al backend de pedidos.
+        SPA protegida con Azure AD (MSAL). El frontend habla con el
+        <strong>BFF</strong>, que valida el JWT y lo reenvía al backend de pedidos;
+        en la nube el mismo token lo validaba el API Manager.
       </p>
 
       @if (authState.authenticated()) {
@@ -38,6 +37,10 @@ import { AuthStateService } from '../../services/auth-state.service';
       <article class="card">
         <h3>Mensajería</h3>
         <p>Eventos desacoplados sobre RabbitMQ con reintentos y Dead Letter Queues.</p>
+      </article>
+      <article class="card">
+        <h3>Streaming</h3>
+        <p>Kafka con dos tópicos, consumer groups, reintentos y Dead Letter Topics.</p>
       </article>
     </section>
   `,
@@ -75,12 +78,9 @@ import { AuthStateService } from '../../services/auth-state.service';
   ]
 })
 export class HomeComponent {
-  constructor(
-    protected readonly authState: AuthStateService,
-    private readonly msal: MsalService
-  ) {}
+  constructor(protected readonly authState: AuthStateService) {}
 
   login(): void {
-    this.msal.loginRedirect();
+    this.authState.login();
   }
 }

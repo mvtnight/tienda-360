@@ -101,10 +101,12 @@ public class KafkaConfig {
         ContainerProperties container = factory.getContainerProperties();
         container.setAckMode(ContainerProperties.AckMode.RECORD);
 
+        // Los DLT tienen 1 particion: no se puede reutilizar el numero de
+        // particion del topico origen (0..2 en eventos). Se publica en la 0.
         var recoverer = new org.springframework.kafka.listener.DeadLetterPublishingRecoverer(
                 template,
                 (record, exception) -> new org.apache.kafka.common.TopicPartition(
-                        record.topic() + KafkaTopics.DLT_SUFFIX, record.partition()));
+                        record.topic() + KafkaTopics.DLT_SUFFIX, 0));
         factory.setCommonErrorHandler(
                 new DefaultErrorHandler(recoverer, new FixedBackOff(1000L, 3)));
         return factory;

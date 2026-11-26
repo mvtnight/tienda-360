@@ -74,13 +74,13 @@ function tokenShort(token: string): string {
       </section>
 
       <section class="card">
-        <h3>Diagnóstico API Gateway (interceptor)</h3>
+        <h3>Diagnóstico API (interceptor)</h3>
         <p class="hint">Verifica que el interceptor adjunte el token: HEADERS que envía la SPA:</p>
         <div class="mono">GET {{ apiProbeUrl }}</div>
         <div class="mono">Authorization: Bearer {{ tokenPreview }}</div>
         <div class="btn-row">
           <button class="btn" (click)="probarApi()" [disabled]="probando">
-            {{ probando ? 'Probando…' : 'Probar GET /api/pedidos (con token)' }}
+            {{ probando ? 'Probando…' : 'Probar GET de pedidos (con token)' }}
           </button>
           <button class="btn" (click)="copiarHeader()">Copiar header de ejemplo</button>
         </div>
@@ -94,7 +94,7 @@ function tokenShort(token: string): string {
               <span>{{ diag.ok ? 'OK: token válido y adjuntado por el interceptor' : 'Falló: el token no se adjuntó o no es válido' }}</span>
             </div>
             <pre>{{ diag.body }}</pre>
-            <p class="hint ok">Respuesta real del backend vía API Manager · {{ diag.at }}</p>
+            <p class="hint ok">Respuesta real del backend vía BFF / API Manager · {{ diag.at }}</p>
           </div>
         }
         @if (diagError) {
