@@ -49,7 +49,11 @@ export class PedidosService {
     return this.http.patch<Pedido>(`${this.apiBase}/pedidos/${id}/estado`, { estado });
   }
 
-  eliminar(id: number): Observable<void> {
+  /**
+   * El endpoint DELETE del backend cancela el pedido (estado CANCELADO) y
+   * dispara los eventos de RabbitMQ/Kafka; no borra la fila.
+   */
+  cancelar(id: number): Observable<void> {
     return this.http.delete<void>(`${this.apiBase}/pedidos/${id}`);
   }
 }

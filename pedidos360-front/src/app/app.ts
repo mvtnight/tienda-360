@@ -30,7 +30,24 @@ export class App {
     return account?.name ?? account?.username ?? '';
   }
 
+  get userInitials(): string {
+    const nombre = this.userName.trim();
+    if (!nombre) {
+      return 'U';
+    }
+    return nombre
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((parte) => parte.charAt(0))
+      .join('')
+      .toUpperCase();
+  }
+
   get ambiente(): string {
     return environment.apiGateway.enabled ? 'AWS' : 'Local';
+  }
+
+  get year(): number {
+    return new Date().getFullYear();
   }
 }

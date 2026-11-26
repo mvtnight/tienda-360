@@ -1,10 +1,12 @@
 import { Component, OnDestroy, OnInit } from '@angular/core';
+import { CurrencyPipe, DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
+import { RouterLink } from '@angular/router';
 import { MsalService } from '@azure/msal-angular';
 import { firstValueFrom } from 'rxjs';
 
 import { AuthStateService } from '../../services/auth-state.service';
-import { PedidosService } from '../../services/pedidos.service';
+import { Pedido, PedidosService } from '../../services/pedidos.service';
 import { environment } from '../../../environments/environment';
 
 interface ClaimRow {
@@ -27,71 +29,193 @@ function tokenShort(token: string): string {
 
 @Component({
   selector: 'app-dashboard',
+  imports: [CurrencyPipe, DatePipe, RouterLink],
   standalone: true,
   template: `
-    <h2>Dashboard</h2>
+    <div class="page-head">
+      <div>
+        <span class="kicker">Resumen operativo</span>
+        <h2>Dashboard</h2>
+        <p>Estado de la operación y de tu sesión en Azure AD.</p>
+      </div>
+      <button class="btn ghost" type="button" (click)="refrescar()" [disabled]="cargandoPedidos">
+        {{ cargandoPedidos ? 'Actualizando…' : 'Actualizar datos' }}
+      </button>
+    </div>
 
-    @if (!loaded) {
-      <p>Cargando perfil…</p>
-    } @else {
-      <section class="card">
-        <h3>Perfil (claims)</h3>
-        @for (row of claims; track row.claim) {
-          <div class="claim">
-            <span class="claim-name">{{ row.claim }}</span>
-            <span class="claim-value">{{ row.value }}</span>
+    @if (cargandoPedidos) {
+      <div class="kpi-grid">
+        @for (i of [1, 2, 3, 4]; track i) {
+          <div class="kpi">
+            <div class="skeleton"><span></span><span></span><span></span></div>
           </div>
         }
-      </section>
+      </div>
+    } @else {
+      <div class="kpi-grid">
+        <div class="kpi">
+          <span class="label">Pedidos totales</span>
+          <span class="value">{{ totalPedidos }}</span>
+          <span class="sub">en la operación</span>
+        </div>
+        <div class="kpi">
+          <span class="label">Ingresos</span>
+          <span class="value">{{ ingresos | currency: 'USD' : 'symbol-narrow' : '1.0-2' }}</span>
+          <span class="sub">excluye cancelados</span>
+        </div>
+        <div class="kpi">
+          <span class="label">En curso</span>
+          <span class="value">{{ enCurso }}</span>
+          <span class="sub">recibidos + en preparación</span>
+        </div>
+        <div class="kpi">
+          <span class="label">Entregados</span>
+          <span class="value">{{ entregados }}</span>
+          <span class="sub">{{ tasaEntrega }}% del total</span>
+        </div>
+      </div>
+    }
 
-      <section class="card">
-        <h3>Access token (PKCE)</h3>
-        <div class="row">
-          <span class="claim-name">Validez</span>
-          <span class="claim-value {{ tokenVence ? 'vencido' : '' }}">
-            {{ tokenVence ? 'VENCIDO — vuelve a iniciar sesión' : 'Vence en ' + minutosRestantes + ' min' }}
+    <section class="card card-pad" style="margin-bottom: var(--gap)">
+      <div class="card-header">
+        <h3>Pedidos recientes</h3>
+        <a class="btn ghost sm" routerLink="/pedidos">Ver todos</a>
+      </div>
+
+      @if (pedidosError) {
+        <p class="hint error">{{ pedidosError }}</p>
+      } @else if (recientes.length === 0) {
+        <div class="empty">
+          <span class="ico">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path>
+              <path d="M3 6h18"></path>
+              <path d="M16 10a4 4 0 0 1-8 0"></path>
+            </svg>
           </span>
+          <span>Todavía no hay pedidos registrados.</span>
         </div>
-        <div class="row">
-          <span class="claim-name">Expira</span>
-          <span class="claim-value">{{ expira ? expira.toLocaleTimeString() : '—' }}</span>
+      } @else {
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Pedido</th>
+                <th>Cliente</th>
+                <th>Estado</th>
+                <th>Total</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (p of recientes; track p.id) {
+                <tr>
+                  <td data-label="Pedido">
+                    <span class="cell-id">#{{ p.id }}</span>
+                    <span class="cell-sub">{{ p.createdAt | date: 'dd/MM HH:mm' }}</span>
+                  </td>
+                  <td data-label="Cliente">
+                    <span class="cell-cliente">{{ p.cliente }}</span>
+                    <span class="cell-sub">{{ p.email }}</span>
+                  </td>
+                  <td data-label="Estado"><span class="pill {{ p.estado }}">{{ p.estado }}</span></td>
+                  <td data-label="Total" class="total">
+                    {{ p.total | currency: 'USD' : 'symbol-narrow' : '1.0-2' }}
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
         </div>
-        <div class="btn-row">
-          <button class="btn" (click)="refresh()">Refrescar roles</button>
-          <button class="btn" (click)="renovar()" [disabled]="renovando">
-            {{ renovando ? 'Renovando…' : 'Renovar access token' }}
-          </button>
-          <button class="btn" (click)="copyToken()" [disabled]="copiando">
-            {{ copiando ? 'Copiando…' : 'Copiar access_token (PKCE)' }}
-          </button>
-        </div>
-        @if (copiado) {
-          <p class="hint ok">Token copiado al portapapeles. Úsalo en los curls del API Manager.</p>
-        }
-        @if (error) {
-          <p class="hint error">{{ error }}</p>
-        }
-      </section>
+      }
+    </section>
 
-      <section class="card">
-        <h3>Diagnóstico API (interceptor)</h3>
-        <p class="hint">Verifica que el interceptor adjunte el token: HEADERS que envía la SPA:</p>
+    @if (!loaded) {
+      <div class="card card-pad">
+        <div class="skeleton"><span></span><span></span><span></span></div>
+      </div>
+    } @else {
+      <section class="split">
+        <div class="card card-pad">
+          <div class="card-header">
+            <h3>Perfil (claims)</h3>
+          </div>
+          @for (row of claims; track row.claim) {
+            <div class="claim">
+              <span class="claim-name">{{ row.claim }}</span>
+              <span class="claim-value">{{ row.value }}</span>
+            </div>
+          }
+        </div>
+
+        <div class="card card-pad">
+          <div class="card-header">
+            <h3>Access token (PKCE)</h3>
+            <span class="pill {{ tokenVence ? 'CANCELADO' : 'ENTREGADO' }}">
+              {{ tokenVence ? 'Vencido' : 'Activo' }}
+            </span>
+          </div>
+
+          <div class="row">
+            <span class="claim-name">Validez</span>
+            <span class="claim-value {{ tokenVence ? 'vencido' : '' }}">
+              {{ tokenVence ? 'VENCIDO — vuelve a iniciar sesión' : 'Vence en ' + minutosRestantes + ' min' }}
+            </span>
+          </div>
+          <div class="row">
+            <span class="claim-name">Expira</span>
+            <span class="claim-value">{{ expira ? expira.toLocaleTimeString() : '—' }}</span>
+          </div>
+
+          <div class="form-actions">
+            <button class="btn ghost sm" type="button" (click)="refresh()">Refrescar roles</button>
+            <button class="btn ghost sm" type="button" (click)="renovar()" [disabled]="renovando">
+              {{ renovando ? 'Renovando…' : 'Renovar token' }}
+            </button>
+            <button class="btn ghost sm" type="button" (click)="copyToken()" [disabled]="copiando">
+              {{ copiando ? 'Copiando…' : 'Copiar access_token' }}
+            </button>
+          </div>
+
+          @if (copiado) {
+            <p class="hint ok">Token copiado al portapapeles. Úsalo en los curls del API Manager.</p>
+          }
+          @if (error) {
+            <p class="hint error">{{ error }}</p>
+          }
+        </div>
+      </section>
+    }
+
+    @if (loaded) {
+      <section class="card card-pad">
+        <div class="card-header">
+          <h3>Diagnóstico API (interceptor)</h3>
+        </div>
+        <p class="hint">
+          Verifica que el interceptor adjunte el token: headers que envía la SPA.
+        </p>
         <div class="mono">GET {{ apiProbeUrl }}</div>
         <div class="mono">Authorization: Bearer {{ tokenPreview }}</div>
-        <div class="btn-row">
-          <button class="btn" (click)="probarApi()" [disabled]="probando">
+
+        <div class="form-actions">
+          <button class="btn primary sm" type="button" (click)="probarApi()" [disabled]="probando">
             {{ probando ? 'Probando…' : 'Probar GET de pedidos (con token)' }}
           </button>
-          <button class="btn" (click)="copiarHeader()">Copiar header de ejemplo</button>
+          <button class="btn ghost sm" type="button" (click)="copiarHeader()">
+            Copiar header de ejemplo
+          </button>
         </div>
+
         @if (headerCopiado) {
           <p class="hint ok">Header copiado. Pégalo en DevTools/Postman o en la evidencia.</p>
         }
         @if (diag) {
           <div class="diag">
             <div class="diag-line">
-              <span class="badge-static {{ diag.ok ? 'b-ok' : 'b-err' }}">HTTP {{ diag.status }}</span>
-              <span>{{ diag.ok ? 'OK: token válido y adjuntado por el interceptor' : 'Falló: el token no se adjuntó o no es válido' }}</span>
+              <span class="pill {{ diag.ok ? 'ENTREGADO' : 'CANCELADO' }}">HTTP {{ diag.status }}</span>
+              <span>
+                {{ diag.ok ? 'OK: token válido y adjuntado por el interceptor' : 'Falló: el token no se adjuntó o no es válido' }}
+              </span>
             </div>
             <pre>{{ diag.body }}</pre>
             <p class="hint ok">Respuesta real del backend vía BFF / API Manager · {{ diag.at }}</p>
@@ -102,143 +226,7 @@ function tokenShort(token: string): string {
         }
       </section>
     }
-  `,
-  styles: [
-    `
-      .card {
-        background: var(--surface);
-        border: 1px solid var(--border);
-        border-radius: var(--radius);
-        padding: var(--pad);
-        margin-bottom: var(--gap);
-        box-shadow: var(--shadow-sm);
-      }
-      .card h3 {
-        margin-top: 0;
-        color: var(--brand-800);
-      }
-      .claim,
-      .row {
-        display: flex;
-        justify-content: space-between;
-        gap: 16px;
-        padding: 8px 0;
-        border-bottom: 1px solid #eef2f7;
-      }
-      .claim-name {
-        font-weight: 600;
-        color: var(--brand-800);
-      }
-      .claim-value {
-        color: #334155;
-        word-break: break-all;
-        text-align: right;
-      }
-      .btn-row {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 10px;
-        margin-top: 16px;
-      }
-      .btn {
-        background: linear-gradient(120deg, var(--brand-600), var(--brand-500));
-        color: #fff;
-        border: none;
-        border-radius: var(--radius-sm);
-        padding: 10px 16px;
-        cursor: pointer;
-        font: inherit;
-        font-weight: 600;
-        transition: filter 0.15s ease, transform 0.05s ease;
-      }
-      .btn:hover {
-        filter: brightness(1.06);
-      }
-      .btn:active {
-        transform: translateY(1px);
-      }
-      .btn:disabled {
-        opacity: 0.55;
-        cursor: not-allowed;
-      }
-      .hint {
-        margin-top: 12px;
-        font-size: 0.8rem;
-        color: var(--muted);
-      }
-      .hint.ok {
-        color: var(--ok);
-      }
-      .hint.error {
-        color: var(--danger);
-      }
-      .vencido {
-        color: var(--danger);
-        font-weight: 700;
-      }
-      .mono {
-        font-family: Consolas, monospace;
-        font-size: 0.75rem;
-        background: #0f172a;
-        color: #e2e8f0;
-        padding: 8px 12px;
-        border-radius: var(--radius-sm);
-        margin: 6px 0;
-        overflow-wrap: anywhere;
-        white-space: normal;
-      }
-      .diag {
-        margin-top: 14px;
-        border-top: 1px dashed var(--border-strong);
-        padding-top: 12px;
-      }
-      .diag-line {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        margin-bottom: 8px;
-      }
-      .badge-static {
-        padding: 3px 10px;
-        border-radius: 999px;
-        font-weight: 700;
-        font-size: 0.85rem;
-        color: #fff;
-      }
-      .b-ok {
-        background: var(--ok);
-      }
-      .b-err {
-        background: var(--danger);
-      }
-      .diag pre {
-        font-family: Consolas, monospace;
-        font-size: 0.72rem;
-        background: #f1f5f9;
-        color: #0f172a;
-        padding: 10px 12px;
-        border-radius: var(--radius-sm);
-        overflow: auto;
-        max-height: 260px;
-        white-space: pre-wrap;
-      }
-
-      @media (max-width: 640px) {
-        .claim,
-        .row {
-          flex-direction: column;
-          gap: 2px;
-        }
-        .claim-value {
-          text-align: left;
-        }
-        .btn-row .btn {
-          flex: 1 1 100%;
-          min-height: 44px;
-        }
-      }
-    `
-  ]
+  `
 })
 export class DashboardComponent implements OnInit, OnDestroy {
   claims: ClaimRow[] = [];
@@ -249,28 +237,82 @@ export class DashboardComponent implements OnInit, OnDestroy {
   minutosRestantes = 0;
   tokenVence = false;
 
+  pedidos: Pedido[] = [];
+  cargandoPedidos = true;
+  pedidosError = '';
+
   apiProbeUrl = `${environment.apiGateway.enabled ? environment.apiGateway.baseUrl : `${environment.bffUrl}/bff`}/pedidos`;
   diag: { status: number; ok: boolean; body: string; at: string } | null = null;
   diagError = '';
   probando = false;
   headerCopiado = false;
 
+  copiando = false;
+  copiado = false;
+  renovando = false;
+  error = '';
+
   private timer: ReturnType<typeof setInterval> | undefined;
 
   constructor(
     private readonly msal: MsalService,
     private readonly authState: AuthStateService,
-    private readonly pedidos: PedidosService
+    private readonly pedidosService: PedidosService
   ) {}
 
   async ngOnInit(): Promise<void> {
-    await this.cargarToken();
+    await Promise.all([this.cargarToken(), this.cargarPedidos()]);
     this.timer = setInterval(() => this.actualizarCuenta(), 5000);
   }
 
   ngOnDestroy(): void {
     if (this.timer) {
       clearInterval(this.timer);
+    }
+  }
+
+  get totalPedidos(): number {
+    return this.pedidos.length;
+  }
+
+  get ingresos(): number {
+    return this.pedidos
+      .filter((p) => p.estado !== 'CANCELADO')
+      .reduce((suma, p) => suma + Number(p.total), 0);
+  }
+
+  get enCurso(): number {
+    return this.pedidos.filter((p) => p.estado === 'RECIBIDO' || p.estado === 'EN_PREPARACION')
+      .length;
+  }
+
+  get entregados(): number {
+    return this.pedidos.filter((p) => p.estado === 'ENTREGADO').length;
+  }
+
+  get tasaEntrega(): number {
+    return this.totalPedidos === 0 ? 0 : Math.round((this.entregados / this.totalPedidos) * 100);
+  }
+
+  get recientes(): Pedido[] {
+    return [...this.pedidos]
+      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+      .slice(0, 5);
+  }
+
+  async refrescar(): Promise<void> {
+    await Promise.all([this.cargarToken(), this.cargarPedidos()]);
+  }
+
+  private async cargarPedidos(): Promise<void> {
+    this.cargandoPedidos = true;
+    this.pedidosError = '';
+    try {
+      this.pedidos = await firstValueFrom(this.pedidosService.list());
+    } catch (e) {
+      this.pedidosError = mensajeError(e);
+    } finally {
+      this.cargandoPedidos = false;
     }
   }
 
@@ -300,10 +342,10 @@ export class DashboardComponent implements OnInit, OnDestroy {
     this.actualizarCuenta();
 
     this.claims = [
-      { claim: 'nombre', value: name },
-      { claim: 'email', value: email },
-      { claim: 'oid (subject)', value: oid },
-      { claim: 'roles (app role en access_token)', value: roles.length ? roles.join(', ') : '(ninguno)' }
+      { claim: 'nombre', value: name || '—' },
+      { claim: 'email', value: email || '—' },
+      { claim: 'oid (subject)', value: oid || '—' },
+      { claim: 'roles (access_token)', value: roles.length ? roles.join(', ') : '(ninguno)' }
     ];
     this.loaded = true;
   }
@@ -317,11 +359,6 @@ export class DashboardComponent implements OnInit, OnDestroy {
     this.minutosRestantes = Math.max(0, Math.floor((this.expira.getTime() - Date.now()) / 60000));
     this.tokenVence = this.minutosRestantes <= 0;
   }
-
-  copiando = false;
-  copiado = false;
-  renovando = false;
-  error = '';
 
   async refresh(): Promise<void> {
     await this.authState.refreshRoles();
@@ -375,7 +412,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
     try {
       const token = this.token || (await this.authState.getAccessToken());
       this.tokenPreview = token ? tokenShort(token) : '(sin token)';
-      const pedidos = await firstValueFrom(this.pedidos.list());
+      const pedidos = await firstValueFrom(this.pedidosService.list());
       this.diag = {
         status: 200,
         ok: true,
@@ -420,4 +457,23 @@ export class DashboardComponent implements OnInit, OnDestroy {
       this.diagError = 'No se pudo copiar el header.';
     }
   }
+}
+
+function mensajeError(e: unknown): string {
+  if (e instanceof HttpErrorResponse) {
+    if (e.status === 401) {
+      return 'No autorizado (401): vuelve a iniciar sesión para renovar el token.';
+    }
+    if (e.status === 403) {
+      return 'Prohibido (403): tu usuario no tiene permisos para ver esta información.';
+    }
+    if (e.status === 0) {
+      return 'Sin conexión (0): el navegador bloqueó la petición o no hay red.';
+    }
+    return `Error HTTP ${e.status}: ${e.statusText}`;
+  }
+  if (e instanceof Error) {
+    return e.message || String(e);
+  }
+  return 'No se pudieron cargar los pedidos.';
 }

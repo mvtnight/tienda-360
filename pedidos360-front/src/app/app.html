@@ -1,33 +1,83 @@
-<header class="navbar">
-  <a class="brand" routerLink="/">Pedidos<span>360</span></a>
+<header class="site-header">
+  <div class="inner">
+    <a class="brand" routerLink="/">
+      <span class="brand-mark">P360</span>
+      <span>Pedidos360<small>logistics cloud</small></span>
+    </a>
 
-  <nav class="nav-links">
-    <a routerLink="/dashboard" routerLinkActive="active">Dashboard</a>
-    <a routerLink="/pedidos" routerLinkActive="active">Pedidos</a>
-  </nav>
+    <nav class="nav">
+      <a routerLink="/dashboard" routerLinkActive="active">Dashboard</a>
+      <a routerLink="/pedidos" routerLinkActive="active">Pedidos</a>
+    </nav>
 
-  <div class="user">
-    <span class="env">Ambiente: {{ ambiente }} <span class="build-id">build ep5</span></span>
-
-    @if (authState.authenticated()) {
-      <span class="user-name">{{ userName }}</span>
-      <span class="badges">
-        @for (role of authState.roles(); track $index) {
-          <span class="badge">{{ role }}</span>
-        }
-      </span>
-      <button class="btn" (click)="logout()">Salir</button>
-    } @else {
-      <button class="btn primary" (click)="login()">Ingresar</button>
-    }
+    <div class="user">
+      @if (authState.authenticated()) {
+        <span class="avatar" [title]="userName">{{ userInitials }}</span>
+        <span class="user-meta">
+          <span class="name">{{ userName }}</span>
+          <span class="env">Ambiente {{ ambiente }} · build ep5</span>
+        </span>
+        <span class="roles">
+          @for (role of authState.roles(); track $index) {
+            <span class="badge">{{ role }}</span>
+          }
+        </span>
+        <button class="btn ghost sm" type="button" (click)="logout()">Salir</button>
+      } @else {
+        <span class="badge">Ambiente {{ ambiente }}</span>
+        <button class="btn primary" type="button" (click)="login()">Ingresar</button>
+      }
+    </div>
   </div>
 </header>
+
 @if (authState.loginError()) {
   <div class="login-error" role="alert">
-    <strong>No se pudo iniciar sesión:</strong> {{ authState.loginError() }}
+    <span><strong>No se pudo iniciar sesión:</strong> {{ authState.loginError() }}</span>
     <button class="btn link" type="button" (click)="authState.limpiarErrorLogin()">Cerrar</button>
   </div>
 }
+
 <main>
   <router-outlet />
 </main>
+
+<footer class="site-footer">
+  <div class="inner">
+    <div class="foot-brand">
+      <a class="brand" routerLink="/">
+        <span class="brand-mark">P360</span>
+        <span>Pedidos360<small>logistics cloud</small></span>
+      </a>
+      <p>
+        Plataforma cloud-native para operar pedidos de punta a punta: identidad,
+        API segura, mensajería y analítica en tiempo real.
+      </p>
+    </div>
+
+    <div class="foot-col">
+      <h4>Producto</h4>
+      <a routerLink="/dashboard">Dashboard</a>
+      <a routerLink="/pedidos">Pedidos</a>
+    </div>
+
+    <div class="foot-col">
+      <h4>Plataforma</h4>
+      <span>Azure AD + MSAL</span>
+      <span>Spring Boot BFF</span>
+      <span>RabbitMQ · Kafka</span>
+    </div>
+
+    <div class="foot-col">
+      <h4>Proyecto</h4>
+      <span>DSY1107 · Cloud Native</span>
+      <span>Docker Compose local</span>
+      <span>build ep5</span>
+    </div>
+  </div>
+
+  <div class="foot-bottom">
+    <span>© {{ year }} Pedidos360</span>
+    <span>Hecho para operar con confianza.</span>
+  </div>
+</footer>
