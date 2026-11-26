@@ -1,0 +1,114 @@
+{
+    "generatedAt":  "2026-11-26 11:46:44",
+    "bootstrapServers":  "localhost:9092",
+    "topics":  [
+                   {
+                       "name":  "pedidos360.pedido.eventos",
+                       "partitions":  3,
+                       "replicationFactor":  1,
+                       "retentionMs":  604800000,
+                       "cleanupPolicy":  "delete",
+                       "descripcion":  "Topic: pedidos360.pedido.eventos\tTopicId: 2EImyk1VSrKBMTrvr2TIog\tPartitionCount: 3\tReplicationFactor: 1\tConfigs: cleanup.policy=delete,retention.ms=604800000"
+                   },
+                   {
+                       "name":  "pedidos360.pedido.auditoria",
+                       "partitions":  2,
+                       "replicationFactor":  1,
+                       "retentionMs":  2592000000,
+                       "cleanupPolicy":  "compact",
+                       "descripcion":  "Topic: pedidos360.pedido.auditoria\tTopicId: J2H_6dSERs-eFCjJ-Zw-xg\tPartitionCount: 2\tReplicationFactor: 1\tConfigs: cleanup.policy=compact,retention.ms=2592000000"
+                   },
+                   {
+                       "name":  "pedidos360.pedido.eventos.DLT",
+                       "partitions":  1,
+                       "replicationFactor":  1,
+                       "retentionMs":  604800000,
+                       "cleanupPolicy":  "delete",
+                       "descripcion":  "Topic: pedidos360.pedido.eventos.DLT\tTopicId: 6vxjN_t0SjmZ-OsqMOuFnA\tPartitionCount: 1\tReplicationFactor: 1\tConfigs: cleanup.policy=delete,retention.ms=604800000"
+                   },
+                   {
+                       "name":  "pedidos360.pedido.auditoria.DLT",
+                       "partitions":  1,
+                       "replicationFactor":  1,
+                       "retentionMs":  604800000,
+                       "cleanupPolicy":  "delete",
+                       "descripcion":  "Topic: pedidos360.pedido.auditoria.DLT\tTopicId: Wwnc0hNIQViIaQLlbSb-eQ\tPartitionCount: 1\tReplicationFactor: 1\tConfigs: cleanup.policy=delete,retention.ms=604800000"
+                   }
+               ],
+    "consumerGroups":  [
+                           {
+                               "groupId":  "pedidos360-analitica",
+                               "state":  "Stable",
+                               "members":  2
+                           },
+                           {
+                               "groupId":  "pedidos360-auditoria",
+                               "state":  "Stable",
+                               "members":  2
+                           }
+                       ],
+    "publicaciones":  [
+                          {
+                              "topic":  "pedidos360.pedido.eventos",
+                              "key":  "88114621",
+                              "tipo":  "pedido.creado",
+                              "pedidoId":  88114621,
+                              "detalle":  "evidencias-kafka.ps1 / flujo analitica",
+                              "ocurridoEn":  "2026-11-26T14:46:21.4011363Z"
+                          },
+                          {
+                              "topic":  "pedidos360.pedido.auditoria",
+                              "key":  "99114621",
+                              "tipo":  "pedido.estado",
+                              "pedidoId":  99114621,
+                              "detalle":  "evidencias-kafka.ps1 / flujo auditoria",
+                              "ocurridoEn":  "2026-11-26T14:46:21.4011363Z"
+                          }
+                      ],
+    "consumo":  [
+                    {
+                        "topic":  "pedidos360.pedido.eventos",
+                        "servicio":  "StreamAnaliticaService",
+                        "pedidoId":  88114621,
+                        "procesado":  true,
+                        "log":  "2026-11-26T14:46:23.046Z  INFO 1 --- [pedidos360-backend] [ntainer#0-1-C-1] c.p.b.service.StreamAnaliticaService     : [kafka-analitica] tipo=pedido.creado pedidoId=88114621 cliente=Evidencia Kafka total=15000 acumulado=3"
+                    },
+                    {
+                        "topic":  "pedidos360.pedido.auditoria",
+                        "servicio":  "AuditoriaStreamService",
+                        "pedidoId":  99114621,
+                        "procesado":  true,
+                        "log":  "2026-11-26T14:46:24.974Z  INFO 1 --- [pedidos360-backend] [ntainer#1-1-C-1] c.p.b.service.AuditoriaStreamService     : [kafka-auditoria] pedidoId=99114621 estado=DESPACHADO anterior=- actual=pedido.estado"
+                    }
+                ],
+    "dlt":  {
+                "topic":  "pedidos360.pedido.eventos.DLT",
+                "pedidoId":  77114621,
+                "offsetAntes":  2,
+                "offsetDespues":  3,
+                "ok":  true,
+                "mensaje":  "{\"tipo\":\"pedido.cancelado\",\"pedidoId\":77114621,\"cliente\":\"Evidencia DLT\",\"email\":\"dlt@acme.com\",\"estado\":\"CANCELADO\",\"total\":999.99,\"ocurridoEn\":1795704381.401136300,\"detalle\":\"FORZAR_KAFKA_DLT - evidencias-kafka.ps1\"}"
+            },
+    "http":  [
+                 {
+                     "url":  "http://localhost:4200/",
+                     "status":  "200"
+                 },
+                 {
+                     "url":  "http://localhost:8085/bff/pedidos",
+                     "status":  "401"
+                 },
+                 {
+                     "url":  "http://localhost:8090/health",
+                     "status":  "200"
+                 },
+                 {
+                     "url":  "http://localhost:8091/health",
+                     "status":  "200"
+                 },
+                 {
+                     "url":  "http://localhost:8086/",
+                     "status":  "200"
+                 }
+             ]
+}

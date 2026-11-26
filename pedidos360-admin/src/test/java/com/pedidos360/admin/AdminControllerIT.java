@@ -1,13 +1,24 @@
 package com.pedidos360.admin;
 
 import com.pedidos360.admin.config.RabbitConfig;
+import com.pedidos360.admin.dto.GrupoResumen;
+import com.pedidos360.admin.dto.PublicarKafkaResponse;
+import com.pedidos360.admin.dto.TopicResumen;
+import com.pedidos360.admin.service.KafkaAdminService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+
+import java.util.List;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.when;
 
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -22,12 +33,17 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * por defecto (sufijo IT); ejecutar con:
  *   mvnw.cmd -Dtest=AdminControllerIT test
  */
-@SpringBootTest
+@SpringBootTest(properties = {
+        "app.kafka.admin-auto-create=false"
+})
 @AutoConfigureMockMvc
 class AdminControllerIT {
 
     @Autowired
     private MockMvc mockMvc;
+
+    @MockitoBean
+    private KafkaAdminService kafkaAdmin;
 
     private static final String ADMIN = "ROLE_PEDIDOS_ADMIN";
 
@@ -179,5 +195,90 @@ class AdminControllerIT {
         mockMvc.perform(delete("/admin/exchanges/exchange.que.no.existe.xyz")
                         .with(jwt().authorities(new SimpleGrantedAuthority(ADMIN))))
                 .andExpect(status().isNotFound());
+    }
+
+    // ---------- Administracion Kafka (EP5) ----------
+
+    @Test
+    void kafkaSinTokenDevuelve401() throws Exception {
+        mockMvc.perform(get("/admin/kafka/topics")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void kafkaConRolAdminListaTopicos() throws Exception {
+        when(kafkaAdmin.listarTopics()).thenReturn(List.of(
+                new TopicResumen("pedidos360.pedido.eventos", 3, (short) 1,
+                        604800000L, "delete", false)));
+        mockMvc.perform(get("/admin/kafka/topics")
+                        .with(jwt().authorities(new SimpleGrantedAuthority(ADMIN))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].name").value("pedidos360.pedido.eventos"))
+                .andExpect(jsonPath("$[0].partitions").value(3))
+                .andExpect(jsonPath("$[0].cleanupPolicy").value("delete"));
+    }
+
+    @Test
+    void kafkaCreaTopicValidoEInvalido() throws Exception {
+        mockMvc.perform(post("/admin/kafka/topics")
+                        .with(jwt().authorities(new SimpleGrantedAuthority(ADMIN)))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"it.kafka.topic\",\"partitions\":2,"
+                                + "\"replicationFactor\":1,\"retentionMs\":60000,"
+                                + "\"cleanupPolicy\":\"delete\"}"))
+                .andExpect(status().isCreated());
+
+        mockMvc.perform(post("/admin/kafka/topics")
+                        .with(jwt().authorities(new SimpleGrantedAuthority(ADMIN)))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"nombre con espacio\",\"partitions\":0}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detalle.name").exists());
+    }
+
+    @Test
+    void kafkaActualizaYEliminaTopic() throws Exception {
+        TopicResumen resumen = new TopicResumen("it.kafka.topic", 4, (short) 1,
+                60000L, "compact", false);
+        when(kafkaAdmin.actualizarTopic(anyString(), any())).thenReturn(resumen);
+
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .put("/admin/kafka/topics/it.kafka.topic")
+                        .with(jwt().authorities(new SimpleGrantedAuthority(ADMIN)))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"partitions\":4,\"retentionMs\":60000,"
+                                + "\"cleanupPolicy\":\"compact\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.partitions").value(4));
+
+        mockMvc.perform(delete("/admin/kafka/topics/it.kafka.topic")
+                        .with(jwt().authorities(new SimpleGrantedAuthority(ADMIN))))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void kafkaListaGruposYPublicaEvento() throws Exception {
+        when(kafkaAdmin.listarGrupos()).thenReturn(List.of(
+                new GrupoResumen("pedidos360-analitica", "Stable", 2)));
+        when(kafkaAdmin.publicar(any())).thenReturn(
+                new PublicarKafkaResponse("pedidos360.pedido.eventos", "4242", 1, 7L, true));
+
+        mockMvc.perform(get("/admin/kafka/groups")
+                        .with(jwt().authorities(new SimpleGrantedAuthority(ADMIN))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].groupId").value("pedidos360-analitica"))
+                .andExpect(jsonPath("$[0].members").value(2));
+
+        String body = """
+                {"topic":"pedidos360.pedido.eventos","key":"4242","tipo":"pedido.creado",
+                 "pedidoId":4242,"cliente":"IT Kafka","email":"it@correo.com",
+                 "estado":"RECIBIDO","total":100.00}
+                """;
+        mockMvc.perform(post("/admin/kafka/eventos")
+                        .with(jwt().authorities(new SimpleGrantedAuthority(ADMIN)))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.enviado").value(true))
+                .andExpect(jsonPath("$.partition").value(1));
     }
 }

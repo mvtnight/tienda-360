@@ -54,6 +54,63 @@ services:
         echo "[cluster] nodo unido. Esperando procesos en segundo plano."
         wait $$SERVER_PID
 
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.6.1
+    hostname: zookeeper
+    environment:
+      ZOOKEEPER_CLIENT_PORT: "2181"
+      ZOOKEEPER_TICK_TIME: "2000"
+    ports:
+      - "2181:2181"
+    networks:
+      - pedidos360-net
+    restart: unless-stopped
+
+  kafka:
+    image: confluentinc/cp-kafka:7.6.1
+    hostname: kafka
+    depends_on:
+      - zookeeper
+    environment:
+      KAFKA_BROKER_ID: "1"
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:29092,PLAINTEXT_HOST://localhost:9092
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: "1"
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: "1"
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: "1"
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: "0"
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+    ports:
+      - "9092:9092"
+    volumes:
+      - kafka-data:/var/lib/kafka/data
+    networks:
+      - pedidos360-net
+    healthcheck:
+      test: ["CMD", "kafka-topics", "--bootstrap-server", "localhost:9092", "--list"]
+      interval: 15s
+      timeout: 15s
+      retries: 20
+      start_period: 30s
+    restart: unless-stopped
+
+  kafka-ui:
+    image: provectuslabs/kafka-ui:latest
+    depends_on:
+      - kafka
+      - zookeeper
+    environment:
+      KAFKA_CLUSTERS_0_NAME: pedidos360-local
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:29092
+      KAFKA_CLUSTERS_0_ZOOKEEPER: zookeeper:2181
+    ports:
+      - "8086:8080"
+    networks:
+      - pedidos360-net
+    restart: unless-stopped
+
   backend:
     build: ./pedidos360-backend
     environment:
@@ -62,6 +119,7 @@ services:
       RABBITMQ_USER: admin
       RABBITMQ_PASS: admin
       RABBITMQ_VHOST: /
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
       CORS_ALLOWED_ORIGINS: http://localhost:4200
     ports:
       - "8090:8090"
@@ -69,6 +127,8 @@ services:
       - pedidos360-net
     depends_on:
       rabbitmq-node1:
+        condition: service_healthy
+      kafka:
         condition: service_healthy
     restart: unless-stopped
 
@@ -94,6 +154,7 @@ services:
       RABBITMQ_PASS: admin
       RABBITMQ_VHOST: /
       RABBITMQ_MGMT_URL: http://rabbitmq-node1:15672
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
       CORS_ALLOWED_ORIGINS: http://localhost:4200
     ports:
       - "8091:8091"
@@ -101,6 +162,8 @@ services:
       - pedidos360-net
     depends_on:
       rabbitmq-node1:
+        condition: service_healthy
+      kafka:
         condition: service_healthy
     restart: unless-stopped
 
@@ -121,3 +184,4 @@ networks:
 volumes:
   rmq1-data:
   rmq2-data:
+  kafka-data:

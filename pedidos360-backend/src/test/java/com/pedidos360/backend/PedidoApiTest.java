@@ -17,7 +17,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest(properties = {
         "app.rabbitmq.listener-auto-startup=false",
-        "spring.rabbitmq.template.retry.enabled=false"
+        "spring.rabbitmq.template.retry.enabled=false",
+        "app.kafka.enabled=false",
+        "app.kafka.listener-auto-startup=false",
+        "app.kafka.admin-auto-create=false"
 })
 @AutoConfigureMockMvc
 @Import(SecurityTestConfig.class)

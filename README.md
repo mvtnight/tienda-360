@@ -1,12 +1,16 @@
-# Pedidos360 — Cloud Native (IDaaS + API Manager + RabbitMQ)
+# Pedidos360 — Cloud Native (IDaaS + RabbitMQ + Kafka)
 
-Sistema de pedidos construido por etapas sobre AWS + Azure AD:
+Sistema de pedidos construido por etapas sobre Azure AD y ejecutado hoy **100 % en Docker local**:
 
 - **Etapa 1:** autenticación/autorización de punta a punta con **Azure AD (Entra ID)**
-  y un **API Manager en AWS** que valida el mismo token con los mismos criterios que el BFF.
+  y un **API Manager en AWS** que valida el mismo token con los mismos criterios que el BFF
+  (recursos AWS dados de baja; ver más abajo).
 - **Etapa 3 (EP3/EP4):** **mensajería asíncrona con RabbitMQ** (clúster de 2 nodos,
   3 colas + DLQ, exchanges direct/topic, ACK manual) y un **microservicio administrador**
   que crea/elimina colas, exchanges y bindings vía `AmqpAdmin`.
+- **Etapa 5 (EP5):** **streaming con Apache Kafka** (2 tópicos + DLT, productores y
+  consumidores tipados, `@KafkaListener`, reintentos/DLT, consumer groups y administración
+  REST). Kafka complementa a RabbitMQ: no reemplaza la mensajería transaccional.
 
 ```
 ┌────────────┐  (1) login (Authorization Code + PKCE)  ┌────────────────────┐
@@ -37,11 +41,11 @@ Sistema de pedidos construido por etapas sobre AWS + Azure AD:
 |---|---|---|
 | `pedidos360-front/` | 4200 | SPA Angular + MSAL v5. Login/logout, guards, interceptor (Bearer), claims/roles en Dashboard, botón "Copiar access_token". |
 | `pedidos360-bff/` | 8085 | BFF. Valida el JWT (JWKS + iss + aud + exp/nbf) y reenvía el mismo Bearer al API Manager. |
-| `pedidos360-backend/` | 8090 | Resource server. CRUD de pedidos con RBAC (PEDIDOS_ADMIN / PEDIDOS_VENDEDOR). Productor y consumidores RabbitMQ (`@RabbitListener`, ACK manual, DLQ). `/health` público. |
-| `pedidos360-admin/` | 8091 | Microservicio administrador de RabbitMQ. REST para crear/eliminar colas, exchanges y bindings (`AmqpAdmin`) y consultar/purgar colas, ver mensajes y publicar eventos. Requiere rol `PEDIDOS_ADMIN`. |
-| `docker-compose.yml` | - | **Stack local completo en Docker**: RabbitMQ (2 nodos) + backend + BFF + admin + SPA (nginx). Un solo `docker compose up`. |
-| `infra/` | - | CloudFormation (ALB+ASG+EC2, RabbitMQ EC2 y API Gateway HTTP API), `deploy.ps1`, `rabbitmq-cluster.ps1`, user-data. *(Nube dada de baja — ver más abajo.)* |
-| `docs/` | - | Evidencias y guías: `rubrica-ep3-ep4-dsy1107.md`, `guion-EP4-pedidos360.md`, `presentacion-EP2.md`, `api-manager-aws-consola.md`, `GUIA-DEFENSA.txt`. |
+| `pedidos360-backend/` | 8090 | Resource server. CRUD de pedidos con RBAC (PEDIDOS_ADMIN / PEDIDOS_VENDEDOR). Productor y consumidores RabbitMQ (`@RabbitListener`, ACK manual, DLQ) y productor/consumidores Kafka (`@KafkaListener`, DTO tipado, DLT). `/health` público. |
+| `pedidos360-admin/` | 8091 | Microservicio administrador de mensajería. REST para RabbitMQ (colas, exchanges, bindings vía `AmqpAdmin`) y Kafka (tópicos, configuraciones, consumer groups y publicación de eventos vía `AdminClient`). Requiere rol `PEDIDOS_ADMIN`. |
+| `docker-compose.yml` | - | **Stack local completo en Docker**: RabbitMQ (2 nodos) + Zookeeper + Kafka + kafka-ui + backend + BFF + admin + SPA (nginx). Un solo `docker compose up`. |
+| `infra/` | - | CloudFormation (dado de baja), `deploy.ps1`, `rabbitmq-cluster.ps1`, `evidencias-mensajeria.ps1`, `evidencias-kafka.ps1`, user-data. |
+| `docs/` | - | Evidencias y guías: `rubrica-ep3-ep4-dsy1107.md`, `rubrica-ep5-dsy1107.md`, `guion-EP4-pedidos360.md`, `presentacion-EP2.md`, `api-manager-aws-consola.md`, `GUIA-DEFENSA.txt`. |
 
 ## Mensajería con RabbitMQ (Etapa 3)
 
@@ -68,6 +72,48 @@ Sistema de pedidos construido por etapas sobre AWS + Azure AD:
   consumidores con `acknowledge-mode=manual`, `prefetch=1`; 3 reintentos y luego
   `basicNack(requeue=false)` → DLQ (marcar `FORZAR_DLQ` en el detalle fuerza el fallo).
 - **Nombres centralizados** en `RabbitConfig` (clase de constantes única).
+
+## Streaming con Kafka (Etapa 5 / EP5)
+
+Kafka se agrega como **flujo de analítica y auditoría** del mismo evento de
+negocio; RabbitMQ sigue resolviendo la mensajería transaccional (EP3/EP4 no se
+modificó). Al crear/cambiar estado/cancelar un pedido, `PedidoService` publica
+en ambos tópicos sin alterar la cadena RabbitMQ.
+
+```
+  PedidoService :8090
+     ├── EventoPublisher  ──▶ RabbitMQ (notificaciones / documentos / tickets + DLQ)
+     └── EventoKafkaPublisher ─▶ pedidos360.pedido.eventos   (3 particiones, 7 días, delete)
+                              └─▶ pedidos360.pedido.auditoria (2 particiones, 30 días, compact)
+                                        │
+        @KafkaListener (grupos distintos) │
+     pedidos360-analitica  ─▶ StreamAnaliticaService  (contadores por tipo)
+     pedidos360-auditoria  ─▶ AuditoriaStreamService  (último estado por pedido)
+                                        └─ fallo → 3 reintentos → <tópico>.DLT
+```
+
+| Tópico | Particiones | RF | Retención | Cleanup | Consumer group |
+|---|---:|---:|---:|---|---|
+| `pedidos360.pedido.eventos` | 3 | 1 | 7 días | `delete` | `pedidos360-analitica` |
+| `pedidos360.pedido.auditoria` | 2 | 1 | 30 días | `compact` | `pedidos360-auditoria` |
+| `*.DLT` (uno por tópico) | 1 | 1 | 7 días | `delete` | — |
+
+- **DTO tipado:** `PedidoStreamEvento` (Bean Validation) es usado por productor
+  y consumidor; la clave Kafka es el `pedidoId` para conservar el orden por pedido.
+- **Cliente completo:** `KafkaConfig` define `ProducerFactory` (`acks=all`,
+  idempotencia, gzip, 3 reintentos), `ConsumerFactory` JSON sin type headers,
+  `KafkaAdmin` con `NewTopic` (particiones/réplicas/retención/cleanup),
+  `concurrency=2` y ACK por registro.
+- **Errores:** `DefaultErrorHandler` con `FixedBackOff(1000, 3)` y
+  `DeadLetterPublishingRecoverer` → `<topico>.DLT`. Demo: incluir
+  `FORZAR_KAFKA_DLT` en el campo `detalle` de un evento.
+- **Admin REST** (`/admin/kafka/**`, rol `PEDIDOS_ADMIN`): `GET/POST/PUT/DELETE
+  /admin/kafka/topics`, `GET /admin/kafka/topics/{nombre}/config`,
+  `GET /admin/kafka/groups`, `GET /admin/kafka/groups/{id}` y
+  `POST /admin/kafka/eventos`; implementado con `AdminClient` en `KafkaAdminService`.
+- **UI:** kafka-ui en http://localhost:8086 (cluster `pedidos360-local`).
+- **Detalle completo y evidencias:** `docs/rubrica-ep5-dsy1107.md` y
+  `docs/evidencias/kafka/resumen.md` / `resumen.json`.
 
 ## Despliegue en AWS (DADO DE BAJA)
 
@@ -125,15 +171,15 @@ powershell -ExecutionPolicy Bypass -File infra\scripts\deploy.ps1
 
 ## Levantar todo en Docker (local) — recomendado
 
-Un solo comando deja el stack completo corriendo: **RabbitMQ (2 nodos) + backend + BFF + admin + SPA**.
+Un solo comando deja el stack completo corriendo: **RabbitMQ (2 nodos) + Zookeeper + Kafka + kafka-ui + backend + BFF + admin + SPA**.
 
 ```powershell
 # desde la raíz del repo
 docker compose up --build -d     # build + arranque en segundo plano
 docker compose ps                # estado de los contenedores
 docker compose logs -f backend   # logs de un servicio
-docker compose down              # apagar (los datos de RabbitMQ persisten en volúmenes)
-docker compose down -v           # apagar y borrar volúmenes (reinicia RabbitMQ)
+docker compose down              # apagar (RabbitMQ y Kafka persisten en volúmenes)
+docker compose down -v           # apagar y borrar volúmenes (reinicia RabbitMQ y Kafka)
 ```
 
 | Servicio | URL local (host) |
@@ -144,6 +190,9 @@ docker compose down -v           # apagar y borrar volúmenes (reinicia RabbitMQ
 | Admin | http://localhost:8091/health |
 | RabbitMQ UI (node1) | http://localhost:15672 (admin/admin) |
 | RabbitMQ UI (node2) | http://localhost:15673 (admin/admin) |
+| Zookeeper | `localhost:2181` |
+| Kafka broker (host) | `localhost:9092` (interno: `kafka:29092`) |
+| kafka-ui | http://localhost:8086 |
 
 - **Imágenes Java**: `pedidos360-backend/Dockerfile`, `pedidos360-bff/Dockerfile` y
   `pedidos360-admin/Dockerfile` (multi-stage `maven:3.9-eclipse-temurin-21` → `eclipse-temurin:21-jre`).
@@ -151,9 +200,10 @@ docker compose down -v           # apagar y borrar volúmenes (reinicia RabbitMQ
   (config Angular **`local`**, que **no** aplica el `fileReplacement` a
   `environment.prod.ts`, por lo que usa `bffUrl: http://localhost:8085` y
   `apiGateway.enabled=false`) y se sirve con `nginx:alpine` (`nginx.conf`, fallback SPA).
-- Networking interno: el backend y el admin apuntan a `rabbitmq-node1:5672`/`:15672`;
-  el BFF al backend `http://backend:8090`. El **navegador** (host) llama al BFF en
-  `http://localhost:8085` (CORS y Redirect URI de Azure ya usan `http://localhost:4200`).
+- Networking interno: el backend y el admin apuntan a `rabbitmq-node1:5672`/`:15672`
+  y a `kafka:29092`; el BFF al backend `http://backend:8090`. El **navegador** (host)
+  llama al BFF en `http://localhost:8085` y a kafka-ui en `http://localhost:8086`
+  (CORS y Redirect URI de Azure ya usan `http://localhost:4200`).
 - ⚠️ No ejecutar a la vez el compose de la raíz y `infra/rabbitmq/docker-compose.yml`
   (usan los mismos puertos 5672/15672/5673/15673).
 
@@ -170,6 +220,7 @@ curl.exe http://localhost:4200/                    # 200
 curl.exe http://localhost:8090/health              # 200
 curl.exe http://localhost:8091/health              # 200
 curl.exe http://localhost:8085/bff/pedidos         # 401 (sin JWT, esperado)
+curl.exe http://localhost:8086/                    # 200 (kafka-ui)
 ```
 
 Si alguno de los servicios Java o el front da `000` / conexión reiniciada,
@@ -184,6 +235,7 @@ docker compose up -d --force-recreate backend bff admin front
 ```bash
 # 0) RabbitMQ → clúster local de 2 nodos (5672/5673; UI 15672/15673, admin/admin)
 powershell -ExecutionPolicy Bypass -File infra\scripts\rabbitmq-cluster.ps1 up
+# 0b) Kafka → docker compose up -d zookeeper kafka kafka-ui (broker :9092, UI :8086)
 # 1) backend  → :8090
 cd pedidos360-backend && mvnw.cmd package && java -jar target\pedidos360-backend.jar
 # 2) bff      → :8085  (opcional: apuntar al API Manager de AWS)
@@ -219,6 +271,23 @@ levanta RabbitMQ, backend, BFF, admin y SPA y verifica los puertos.
 La creación/eliminación de topología se encapsula en `RabbitAdminService` (`AmqpAdmin`);
 entradas validadas con DTO (`ColaRequest`, `ExchangeRequest`, `BindingRequest`).
 
+### Microservicio administrador de Kafka (:8091)
+
+| Endpoint | Método | Descripción | Rol |
+|---|---|---|---|
+| `/admin/kafka/topics` | GET | Lista tópicos (particiones, RF, retención, cleanup) | PEDIDOS_ADMIN |
+| `/admin/kafka/topics` | POST | Crea un tópico | PEDIDOS_ADMIN |
+| `/admin/kafka/topics/{nombre}` | GET | Detalle de un tópico | PEDIDOS_ADMIN |
+| `/admin/kafka/topics/{nombre}/config` | GET | Configuración del tópico | PEDIDOS_ADMIN |
+| `/admin/kafka/topics/{nombre}` | PUT | Actualiza configuración / aumenta particiones | PEDIDOS_ADMIN |
+| `/admin/kafka/topics/{nombre}` | DELETE | Elimina un tópico | PEDIDOS_ADMIN |
+| `/admin/kafka/groups` | GET | Lista consumer groups (estado y miembros) | PEDIDOS_ADMIN |
+| `/admin/kafka/groups/{groupId}` | GET | Detalle de un consumer group | PEDIDOS_ADMIN |
+| `/admin/kafka/eventos` | POST | Publica un evento de prueba (contrato del DTO) | PEDIDOS_ADMIN |
+
+La gestión se encapsula en `KafkaAdminService` (`AdminClient`); las entradas se
+validan con DTOs (`TopicRequest`, `TopicConfigRequest`, `KafkaEventoRequest`).
+
 Abrir **http://localhost:4200**, login con `maria@` o `jose@` (clave entregada),
 ver Dashboard (claims/roles + botón copiar token) y Pedidos.
 
@@ -239,14 +308,29 @@ jose en PATCH → **200** y DELETE → **204**; GET/POST → **200/201** con JSO
 ## Evidencias y defensa
 
 Ver `docs/GUIA-DEFENSA.txt` (todo el proyecto para defender, incluye cada indicador
-de la rúbrica EP1 y EP2 y los comandos de demo). Capturas pendientes marcadas como
+de las rúbricas EP1/EP2 y los comandos de demo). Capturas pendientes marcadas como
 `[CAPTURA]` en `docs/presentacion-EP2.md`.
+
+- EP3/EP4: `docs/rubrica-ep3-ep4-dsy1107.md` y `docs/evidencias/mq/`.
+- EP5: `docs/rubrica-ep5-dsy1107.md` y `docs/evidencias/kafka/` (tópicos, grupos,
+  publicación, consumo y DLT). Reproducible con:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File infra\scripts\evidencias-kafka.ps1
+```
 
 ## Tests
 
 ```bash
-cd pedidos360-backend && mvnw.cmd test   # 6 tests (401/403/roles/CRUD)
+cd pedidos360-backend && mvnw.cmd test   # 6 tests (401/403/roles/CRUD + Kafka desactivado en tests)
 cd pedidos360-bff && mvnw.cmd test       # 5 tests (forward + 401)
-# admin (integración, requiere RabbitMQ local en :5672/:15672):
-cd pedidos360-admin && ..\pedidos360-backend\mvnw.cmd -Dtest=AdminControllerIT test  # 12 tests
+# admin (17 tests: 12 RabbitMQ + 5 Kafka; requiere RabbitMQ local en :5672/:15672)
+cd pedidos360-admin && ..\pedidos360-backend\mvnw.cmd -Dtest=AdminControllerIT test
 ```
+
+> `AdminControllerIT` se ejecuta explícitamente con `-Dtest` porque su nombre no
+> coincide con el patrón por defecto de Surefire (`*Test`). Dentro de un contenedor
+> Maven, RabbitMQ se alcanza con `-e RABBITMQ_HOST=host.docker.internal` y
+> `-e RABBITMQ_MGMT_URL=http://host.docker.internal:15672`.
+
+Total verificado: **23 tests OK** (6 backend + 17 admin).

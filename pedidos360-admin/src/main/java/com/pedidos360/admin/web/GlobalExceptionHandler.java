@@ -5,6 +5,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+
+import com.pedidos360.admin.service.KafkaAdminService.KafkaAdminException;
 import org.springframework.web.client.RestClientResponseException;
 
 import java.time.Instant;
@@ -31,6 +33,12 @@ public class GlobalExceptionHandler {
     public ResponseEntity<Map<String, Object>> broker(RestClientResponseException ex) {
         return cuerpo(HttpStatus.valueOf(ex.getStatusCode().value()),
                 "Error al comunicarse con RabbitMQ: " + ex.getStatusText(), null);
+    }
+
+    @ExceptionHandler(KafkaAdminException.class)
+    public ResponseEntity<Map<String, Object>> kafka(KafkaAdminException ex) {
+        return cuerpo(HttpStatus.SERVICE_UNAVAILABLE,
+                "Error al administrar Kafka: " + ex.getMessage(), null);
     }
 
     @ExceptionHandler(Exception.class)

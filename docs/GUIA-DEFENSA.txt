@@ -1,7 +1,11 @@
 ================================================================================
- PEDIDOS360 - ETAPA 1: GUIA DE DEFENSA (todo lo que debes saber y poder mostrar)
- Curso DSY1107  -  Entregas EP1 (encargo) y EP2 (presentacion)
+ PEDIDOS360 - GUIA DE DEFENSA (todo lo que debes saber y poder mostrar)
+ Curso DSY1107  -  EP1/EP2 (IDaaS + API Manager), EP3/EP4 (RabbitMQ), EP5 (Kafka)
 ================================================================================
+
+ NOTA (2026-11-26): los recursos AWS (API Manager/CloudFront/EC2) estan dados de
+ baja. El sistema corre 100% en Docker local (docker compose up --build -d).
+ Las secciones de AWS quedan como evidencia historica. Para EP5 ver la seccion 14.
 
 --------------------------------------------------------------------------------
 0. RESUMEN DE 30 SEGUNDOS (discurso de apertura)
@@ -361,3 +365,75 @@ CHECKLIST EP4 (demo de presentacion, 5-10 min) - AHORA SOBRE DOCKER LOCAL:
 
 Guion completo: docs\guion-EP4-pedidos360.md
 Rubrica: docs\rubrica-ep3-ep4-dsy1107.md
+
+------------------------------------------------------------------------------
+ 14. ETAPA 5 (EP5 encargo 12%) - KAFKA (ANALITICA + AUDITORIA)
+------------------------------------------------------------------------------
+
+RESUMEN (30 segundos): "Agregamos Apache Kafka como stream de analitica y
+auditoria sin tocar RabbitMQ. El mismo evento de negocio que ya iba a las colas
+se publica en dos topicos: pedidos360.pedido.eventos (3 particiones, retencion
+de 7 dias, cleanup delete) y pedidos360.pedido.auditoria (2 particiones, 30
+dias, cleanup compact), cada uno con su DLT. Dos consumer groups
+(pedidos360-analitica y pedidos360-auditoria) procesan el DTO tipado con
+@KafkaListener y delegan en servicios de dominio; ante un fallo hay 3 reintentos
+y el mensaje va al topico .DLT. Todo se levanta con docker compose y se administra
+por REST en /admin/kafka/** y por kafka-ui en :8086."
+
+INDICADORES EP5 (9 = 100%) y donde demostrarlos:
+  1) Cliente Kafka completo (12%) ......... backend/config/KafkaConfig.java y
+      application.properties (bootstrap kafka:29092, serializers JSON, groups,
+      acks=all, idempotencia, gzip, KafkaAdmin con NewTopic).
+  2) Productores + consumidores con DTO (12%) PedidoStreamEvento.java compartido
+      por EventoKafkaPublisher y PedidoStreamListener.
+  3) Admin de topicos/config (6%) ......... KafkaAdminController + KafkaAdminService
+      (GET/POST/PUT/DELETE /admin/kafka/topics, GET .../config).
+  4) Productores (14%) ................... EventoKafkaPublisher valida con Bean
+      Validation, usa clave=pedidoId, publica en ambos topicos y loguea partition/offset;
+      PedidoService lo invoca al crear/cambiar estado/cancelar.
+  5) Consumidores @KafkaListener (14%) .... dos metodos en PedidoStreamListener que
+      delegan en StreamAnaliticaService y AuditoriaStreamService (sin Kafka en el dominio).
+  6) Errores / reintentos / DLT (12%) ..... DefaultErrorHandler + FixedBackOff(1000,3)
+      + DeadLetterPublishingRecoverer a <topico>.DLT; demo con FORZAR_KAFKA_DLT.
+  7) Parametros de topicos (12%) ......... KafkaTopics.java + beans NewTopic:
+      eventos 3/1/7d delete, auditoria 2/1/30d compact, DLT 1/1/7d delete.
+  8) Consumer groups (12%) ............... pedidos360-analitica y pedidos360-auditoria,
+      concurrency=2, ACK por registro; --describe --state muestra Stable / 2 members.
+  9) Admin replicable (6%) ............... REST /admin/kafka/groups y
+      infra\scripts\evidencias-kafka.ps1 (crear/actualizar/inspeccionar topicos y grupos).
+
+TOPOLOGIA (nombres exactos):
+  pedidos360.pedido.eventos        -> 3 particiones, RF 1, 7 dias, delete -> pedidos360-analitica
+  pedidos360.pedido.auditoria      -> 2 particiones, RF 1, 30 dias, compact -> pedidos360-auditoria
+  pedidos360.pedido.eventos.DLT    -> 1 particion, RF 1, 7 dias, delete
+  pedidos360.pedido.auditoria.DLT  -> 1 particion, RF 1, 7 dias, delete
+
+PUERTOS: Zookeeper 2181, Kafka broker 9092 (interno kafka:29092), kafka-ui 8086.
+
+COMANDOS DE DEMO (docker compose ya levantado):
+  docker compose ps
+  docker exec pedidos360-kafka-1 kafka-topics --bootstrap-server localhost:9092 --list
+  docker exec pedidos360-kafka-1 kafka-topics --bootstrap-server localhost:9092 --describe --topic pedidos360.pedido.eventos
+  docker exec pedidos360-kafka-1 kafka-consumer-groups --bootstrap-server localhost:9092 --list
+  docker exec pedidos360-kafka-1 kafka-consumer-groups --bootstrap-server localhost:9092 --describe --group pedidos360-analitica --state
+  powershell -ExecutionPolicy Bypass -File infra\scripts\evidencias-kafka.ps1
+  # el script publica en ambos topicos, confirma el consumo en logs y muestra el DLT
+
+DEMO DEL DLT (30 segundos): publicar un JSON con "detalle":"FORZAR_KAFKA_DLT"
+en pedidos360.pedido.eventos; los logs muestran el error y los reintentos y el
+mensaje aparece en pedidos360.pedido.eventos.DLT. Ver docs/evidencias/kafka/resumen.md.
+
+CHECKLIST EP5:
+  [x] Cliente Kafka completo y centralizado (brokers, serializers, groups, ACK)
+  [x] Dos topicos con particiones/replicas/retencion/cleanup declarados por bean
+  [x] DTO tipado y validado compartido por productor y consumidor
+  [x] Productor publicando en ambos topicos desde el flujo real de pedidos
+  [x] Consumidores @KafkaListener en dos consumer groups con dominio separado
+  [x] Reintentos y DLT demostrados (FORZAR_KAFKA_DLT)
+  [x] REST de administracion de topicos/config/grupos con DTOs validados
+  [x] Script reproducible y evidencias en docs\evidencias\kafka\
+  [x] RabbitMQ de EP3/EP4 intacto (3 colas + 3 DLQ, direct/topic)
+  [x] 23 tests OK (6 backend + 17 admin, 5 de ellos Kafka)
+
+Rubrica completa: docs\rubrica-ep5-dsy1107.md
+Evidencias: docs\evidencias\kafka\resumen.md y resumen.json
