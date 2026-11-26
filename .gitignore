@@ -29,3 +29,5 @@ out/
 # Ejecutables de build locales
 *.jar
 !infra/**/*.jar
+# Render temporal del PPT (regenerable con build_ep6_ppt.py)
+docs/ppt/render/
