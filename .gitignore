@@ -31,3 +31,8 @@ out/
 !infra/**/*.jar
 # Render temporal del PPT (regenerable con build_ep6_ppt.py)
 docs/ppt/render/
+
+# Variables de entorno locales (nunca versionar)
+.env
+.env.*
+!.env.example

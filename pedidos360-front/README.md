@@ -1,59 +1,78 @@
-# Pedidos360Front
+# Pedidos360 · Frontend (Angular)
 
-This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 20.3.37.
+SPA de gestión de pedidos con **Angular 20** y **MSAL v5** para autenticación con Entra ID (OAuth2/OIDC, Authorization Code + PKCE).
 
-## Development server
+Consume el BFF en `http://localhost:8085`, que valida el JWT y reenvía al backend. El frontend no guarda secretos: solo configura el tenant, el client ID del SPA y el scope de la API.
 
-To start a local development server, run:
+## Requisitos
 
-```bash
-ng serve
-```
+- Node.js 22.x y npm 10+
+- Backend + BFF levantados (ver repo `pedidos360-backend`)
+- Tenant de Entra ID con la SPA registrada y el redirect `http://localhost:4200`
 
-Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
+## Puertos y URLs
 
-## Code scaffolding
+| Servicio | URL |
+|---|---|
+| SPA (dev) | http://localhost:4200 |
+| SPA (Docker/nginx) | http://localhost:4200 |
+| BFF consumido | http://localhost:8085 |
 
-Angular CLI includes powerful code scaffolding tools. To generate a new component, run:
+## Configuración
 
-```bash
-ng generate component component-name
-```
-
-For a complete list of available schematics (such as `components`, `directives`, or `pipes`), run:
-
-```bash
-ng generate --help
-```
-
-## Building
-
-To build the project run:
+La configuración vive en `src/environments/environment.ts` (build `local`). Para otro tenant:
 
 ```bash
-ng build
+cp src/environments/environment.example.ts src/environments/environment.ts
+# editar tenantId, spaClientId, apiClientId, authority y apiScope
 ```
 
-This will compile your project and store the build artifacts in the `dist/` directory. By default, the production build optimizes your application for performance and speed.
+Variables principales:
 
-## Running unit tests
+| Variable | Uso |
+|---|---|
+| `azure.tenantId` | Directory ID del tenant |
+| `azure.spaClientId` | Client ID de la app SPA |
+| `azure.apiClientId` | Client ID de la API (`pedidos-api`) |
+| `apiScope` | `api://<api-client-id>/access_as_user` |
+| `bffUrl` | URL del BFF (`http://localhost:8085`) |
 
-To execute unit tests with the [Karma](https://karma-runner.github.io) test runner, use the following command:
+## Levantar en desarrollo
 
 ```bash
-ng test
+npm ci
+npm start
 ```
 
-## Running end-to-end tests
+Abrir `http://localhost:4200` e iniciar sesión.
 
-For end-to-end (e2e) testing, run:
+## Compilar
 
 ```bash
-ng e2e
+npm run build -- --configuration local
 ```
 
-Angular CLI does not come with an end-to-end testing framework by default. You can choose one that suits your needs.
+Salida en `dist/pedidos360-front/browser`. Build verificado sin errores.
 
-## Additional Resources
+## Docker
 
-For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
+```bash
+docker build -t pedidos360-front .
+docker run --rm -p 4200:80 pedidos360-front
+```
+
+El `Dockerfile` compila con la configuración `local` y sirve con nginx.
+
+## Usuarios de prueba
+
+| Usuario | Rol |
+|---|---|
+| `jose@matiaspulgar.onmicrosoft.com` | `PEDIDOS_ADMIN` |
+| `maria@matiaspulgar.onmicrosoft.com` | `PEDIDOS_VENDEDOR` |
+
+La contraseña se entrega en AVA; no se publica en el repositorio.
+
+## Repositorios relacionados
+
+- Backend + BFF + admin: `https://github.com/mvtnight/pedidos360-backend`
+- Integración y evidencias: `https://github.com/mvtnight/tienda-360`
