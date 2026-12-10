@@ -64,6 +64,7 @@ services:
       - "2181:2181"
     volumes:
       - zk-data:/var/lib/zookeeper/data
+      - zk-log:/var/lib/zookeeper/log
     networks:
       - pedidos360-net
     restart: unless-stopped
@@ -188,3 +189,4 @@ volumes:
   rmq2-data:
   kafka-data:
   zk-data:
+  zk-log:

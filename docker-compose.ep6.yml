@@ -22,6 +22,9 @@ volumes:
   zoo1-data:
   zoo2-data:
   zoo3-data:
+  zoo1-log:
+  zoo2-log:
+  zoo3-log:
   kafka1-data:
   kafka2-data:
   kafka3-data:
@@ -46,6 +49,7 @@ services:
       KAFKA_HEAP_OPTS: "-Xmx256m -Xms128m"
     volumes:
       - zoo1-data:/var/lib/zookeeper/data
+      - zoo1-log:/var/lib/zookeeper/log
 
   zoo2:
     image: confluentinc/cp-zookeeper:7.6.1
@@ -65,6 +69,7 @@ services:
       KAFKA_HEAP_OPTS: "-Xmx256m -Xms128m"
     volumes:
       - zoo2-data:/var/lib/zookeeper/data
+      - zoo2-log:/var/lib/zookeeper/log
 
   zoo3:
     image: confluentinc/cp-zookeeper:7.6.1
@@ -84,6 +89,7 @@ services:
       KAFKA_HEAP_OPTS: "-Xmx256m -Xms128m"
     volumes:
       - zoo3-data:/var/lib/zookeeper/data
+      - zoo3-log:/var/lib/zookeeper/log
 
   # ---------------- Kafka brokers (3) ----------------
   kafka1:
@@ -173,6 +179,24 @@ services:
     volumes:
       - kafka3-data:/var/lib/kafka/data
 
+  # ---------------- Inicialización de tópicos (una vez) ----------------
+  # Crea la topología con RF 3 y min.insync.replicas=2 al primer arranque.
+  kafka-init:
+    image: confluentinc/cp-kafka:7.6.1
+    container_name: ep6-kafka-init
+    networks: [kafka-cluster]
+    depends_on: [kafka1, kafka2, kafka3]
+    restart: "no"
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        until kafka-topics --bootstrap-server kafka1:29092 --list >/dev/null 2>&1; do sleep 3; done
+        kafka-topics --bootstrap-server kafka1:29092 --create --if-not-exists --topic pedidos360.pedido.eventos --partitions 3 --replication-factor 3 --config min.insync.replicas=2
+        kafka-topics --bootstrap-server kafka1:29092 --create --if-not-exists --topic pedidos360.pedido.auditoria --partitions 3 --replication-factor 3 --config cleanup.policy=compact --config min.insync.replicas=2
+        kafka-topics --bootstrap-server kafka1:29092 --create --if-not-exists --topic pedidos360.pedido.eventos.DLT --partitions 1 --replication-factor 3
+        kafka-topics --bootstrap-server kafka1:29092 --create --if-not-exists --topic pedidos360.pedido.auditoria.DLT --partitions 1 --replication-factor 3
+        echo TOPICS_OK
   # ---------------- Kafka UI ----------------
   kafka-ui:
     image: provectuslabs/kafka-ui:latest

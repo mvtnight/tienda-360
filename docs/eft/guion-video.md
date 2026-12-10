@@ -109,7 +109,7 @@
 - Frase: “Kafka no reemplaza a RabbitMQ: agrega analítica y auditoría con el mismo evento”.
 
 ### 5:00–5:45 · Microservicio administrador y cierre de toma (B)
-- Mostrar Swagger del admin en `:8091` (o los endpoints usados).
+- Mostrar los endpoints REST del admin con curl (Swagger del backend en `:8090/swagger-ui.html`).
 - Explicar que un solo microservicio administra RabbitMQ (`AmqpAdmin`) y Kafka (`AdminClient`) con rol `PEDIDOS_ADMIN`.
 - Cierre parcial: “Ahora mostramos el clúster Kafka 3+3 del EP6”.
 
@@ -131,8 +131,8 @@ docker ps --filter "name=ep6-" --format "table {{.Names}}\t{{.Status}}"
 3. Mostrar **Topics**: ambos tópicos con 3 particiones y RF 3.
 4. Terminal:
    ```powershell
-   docker exec ep6-kafka1 kafka-topics --bootstrap-server localhost:9092 --describe --topic pedidos360.pedido.eventos
-   docker exec ep6-kafka1 kafka-topics --bootstrap-server localhost:9092 --describe --topic pedidos360.pedido.auditoria
+   docker exec ep6-kafka1 kafka-topics --bootstrap-server kafka1:29092 --describe --topic pedidos360.pedido.eventos
+   docker exec ep6-kafka1 kafka-topics --bootstrap-server kafka1:29092 --describe --topic pedidos360.pedido.auditoria
    ```
    Señalar `PartitionCount: 3`, `ReplicationFactor: 3` e `Isr: 1,2,3`.
 5. Publicar y consumir en vivo con CLI:

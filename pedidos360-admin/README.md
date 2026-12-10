@@ -4,7 +4,7 @@ Microservicio administrador de mensajería (Spring Boot 3, Java 21). Requiere ro
 
 - Puerto: **8091**
 - Health: `http://localhost:8091/health`
-- Swagger: `http://localhost:8091/swagger-ui.html`
+- OpenAPI: no expone UI propia; los endpoints están documentados abajo.
 
 ## Endpoints RabbitMQ
 
