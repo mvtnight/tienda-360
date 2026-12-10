@@ -4,14 +4,15 @@ Microservicio administrador de mensajería (Spring Boot 3, Java 21). Requiere ro
 
 - Puerto: **8091**
 - Health: `http://localhost:8091/health`
-- OpenAPI: no expone UI propia; los endpoints están documentados abajo.
+- Swagger UI: `http://localhost:8091/swagger-ui.html` (botón **Authorize** para pegar el access_token)
+- OpenAPI JSON: `http://localhost:8091/v3/api-docs`
 
 ## Endpoints RabbitMQ
 
 | Método | Ruta | Uso |
 |---|---|---|
 | GET | `/admin/queues` | Lista colas y profundidad |
-| GET | `/admin/dlq` | Lista mensajes en DLQ |
+| GET | `/admin/dlq` | Lista las 3 colas DLQ con su profundidad |
 | GET | `/admin/queues/{nombre}/messages` | Inspecciona mensajes |
 | DELETE | `/admin/queues/{nombre}/messages` | Purga una cola |
 | POST | `/admin/eventos` | Publica un evento (`forzarDlq` opcional) |

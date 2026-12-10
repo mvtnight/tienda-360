@@ -1,5 +1,8 @@
 # Guion del video · Evaluación Final Transversal DSY1107
 
+> **Versión recomendada:** `guion-video-simple.md`. Este documento queda como guion detallado
+> de respaldo (con comandos `curl`/CLI); la versión simple hace la demo casi solo con clics.
+
 **Duración objetivo:** 7 min 30 s (máximo 8 min).
 **Formato:** dos tomas separadas por el límite de RAM del equipo (3,5 GiB en Docker), unidas con rótulos.
 **Integrantes:** A y B participan con voz y cámara/pantalla; ambos aparecen al inicio y al cierre.

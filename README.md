@@ -14,7 +14,7 @@
 | SPA Angular | 4200 | http://localhost:4200 |
 | BFF | 8085 | http://localhost:8085/health |
 | Backend | 8090 | http://localhost:8090/swagger-ui.html |
-| Admin (Rabbit/Kafka) | 8091 | http://localhost:8091/health |
+| Admin (Rabbit/Kafka) | 8091 | http://localhost:8091/swagger-ui.html |
 | RabbitMQ UI (nodo 1) | 15672 | http://localhost:15672 |
 | RabbitMQ UI (nodo 2) | 15673 | http://localhost:15673 |
 | Kafka-ui (stack base) | 8086 | http://localhost:8086 |
@@ -34,7 +34,8 @@ docker compose -p pedidos360-ep6 -f docker-compose.ep6.yml up -d
 Usuarios de prueba: `jose@matiaspulgar.onmicrosoft.com` (`PEDIDOS_ADMIN`) y
 `maria@matiaspulgar.onmicrosoft.com` (`PEDIDOS_VENDEDOR`). Contraseña entregada en AVA.
 
-Guion del video EFT y checklist de demo: `docs/eft/guion-video.md`.
+Guion recomendado (demo visual, casi sin terminal): `docs/eft/guion-video-simple.md`.
+Guion detallado anterior (referencia): `docs/eft/guion-video.md`.
 
 Sistema de pedidos construido por etapas sobre Azure AD y ejecutado hoy **100 % en Docker local**:
 
