@@ -29,6 +29,11 @@ docker compose ps
 # Clúster Kafka 3 Zookeeper + 3 brokers + Kafka-ui (EP6)
 # Requiere detener el stack base en equipos con 3,5 GiB de RAM.
 docker compose -p pedidos360-ep6 -f docker-compose.ep6.yml up -d
+
+# Si el 8087 se siente lento o los tópicos no muestran ISR 1,2,3,
+# recrea el clúster con volúmenes limpios (no hay datos que conservar):
+# docker compose -p pedidos360-ep6 -f docker-compose.ep6.yml down -v
+# docker compose -p pedidos360-ep6 -f docker-compose.ep6.yml up -d
 ```
 
 Usuarios de prueba: `jose@matiaspulgar.onmicrosoft.com` (`PEDIDOS_ADMIN`) y

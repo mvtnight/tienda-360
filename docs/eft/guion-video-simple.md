@@ -166,6 +166,13 @@ que es el mínimo que exige la configuración.”
 - **DLQ no sube:** refresca la página; verifica que publicaste en el exchange `pedido.notificacion`.
 - **Swagger 401:** vuelve a **Authorize** y pega el token de nuevo (duran ~1 hora).
 - **Kafka UI no muestra el DLT:** refresca el tópico; el consumidor tarda unos segundos en reintentar.
+- **8087 lento o tópicos sin ISR completo:** el clúster quedó con estado viejo. Recrea con volúmenes
+  limpios (no hay datos que conservar):
+  ```powershell
+  docker compose -p pedidos360-ep6 -f docker-compose.ep6.yml down -v
+  docker compose -p pedidos360-ep6 -f docker-compose.ep6.yml up -d
+  ```
+- **No corras EP5 y EP6 a la vez:** comparten los 3,5 GiB de Docker y ambas UIs se ponen lentas.
 - **Docker lento:** cierra navegador/apps pesadas antes de grabar; el equipo tiene 3,5 GiB para Docker.
 
 ## Orden de pestañas para grabar
